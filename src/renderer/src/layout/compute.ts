@@ -17,6 +17,8 @@ export const SIZE = {
   fnHeader: 48,
   fileHeader: 54,
   colGap: 44,
+  /** space between functions in a column: room for links to pass */
+  rowGap: 30,
   fnCollapsedH: 52,
   collapsedFileW: 320,
   collapsedFileH: 66
@@ -105,7 +107,7 @@ export async function computeLayout(graph: RepoGraph, expanded: Set<string>): Pr
       const c = colH.indexOf(Math.min(...colH))
       colOf[i] = c
       yOf[i] = colH[c]
-      colH[c] += f.h + SIZE.colGap / 2
+      colH[c] += f.h + SIZE.rowGap
       colW[c] = Math.max(colW[c], f.w)
     })
     const colX: number[] = []
@@ -133,7 +135,7 @@ export async function computeLayout(graph: RepoGraph, expanded: Set<string>): Pr
     })
     fileSizes.set(file.id, {
       w: Math.max(SIZE.collapsedFileW, x - SIZE.colGap + SIZE.pad * 2),
-      h: SIZE.fileHeader + Math.max(...colH) - SIZE.colGap / 2 + SIZE.pad * 2
+      h: SIZE.fileHeader + Math.max(...colH) - SIZE.rowGap + SIZE.pad * 2
     })
     fileChildren.set(file.id, kids)
   }

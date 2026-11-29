@@ -10,13 +10,14 @@ export const ToggleContext = createContext<(id: string) => void>(() => {})
 
 type MapNode = Node<MapNodeData>
 
-// Files are stacked top to bottom, so their links leave from the bottom edge.
-// Functions and blocks sit in columns, so their links use the sides.
-function Handles({ vertical = false }: { vertical?: boolean }) {
+// Links are drawn by the map itself (see layout/route.ts): they always leave a
+// box on its right side and arrive on its left. These invisible handles only
+// tell React Flow which boxes a link joins.
+function Handles() {
   return (
     <>
-      <Handle type="target" position={vertical ? Position.Top : Position.Left} className="handle" isConnectable={false} />
-      <Handle type="source" position={vertical ? Position.Bottom : Position.Right} className="handle" isConnectable={false} />
+      <Handle type="target" position={Position.Left} className="handle" isConnectable={false} />
+      <Handle type="source" position={Position.Right} className="handle" isConnectable={false} />
     </>
   )
 }
@@ -53,7 +54,7 @@ const cls = (data: MapNodeData, base: string) =>
 
 export const FileNodeView = memo(({ id, data }: NodeProps<MapNode>) => (
   <div className={cls(data, 'node node-file')}>
-    <Handles vertical />
+    <Handles />
     <div className="node-head">
       <Chevron id={id} data={data} />
       <FileCode2 className="node-icon file-icon" size={18} />
