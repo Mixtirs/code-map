@@ -8,7 +8,175 @@ can see how it fits together before they read a single line.**
 A desktop app (Windows and Mac) that turns a Python project, from GitHub or from your own computer,
 into an interactive diagram, so you can see how the code fits together without reading every line.
 
-Built for the Nmkkn AI Hackathon (Nov–Dec 2026). For build steps, status and known issues, see [HANDOFF.md](HANDOFF.md).
+Built for the Nmkkn AI Hackathon (Nov–Dec 2026). To install and run it, see [Installation](#installation). For status and known issues, see [HANDOFF.md](HANDOFF.md).
+
+## Installation
+
+### 1. Requirements
+
+- **[Node.js](https://nodejs.org) 22.12 or newer** (the LTS version is fine). npm comes with it.
+- **[Git](https://git-scm.com/downloads)**
+- **Mac only: Xcode Command Line Tools**, needed to build the Mac app:
+
+  ```bash
+  xcode-select --install
+  ```
+
+Check that everything is there (same on Mac, Linux and Windows):
+
+```bash
+node -v
+git --version
+```
+
+`node -v` should print `v22.12.0` or higher.
+
+### 2. Download
+
+```bash
+git clone https://github.com/Mixtirs/code-map.git
+cd code-map
+```
+
+### 3. Install
+
+```bash
+npm install
+```
+
+This takes a minute or two the first time, and it also downloads Electron.
+
+### 4. Run
+
+```bash
+npm run dev
+```
+
+The Foothold window opens. To try it, paste this repo into the box and press **→**:
+
+```
+https://github.com/pallets/itsdangerous
+```
+
+You should see 15 files and 114 functions. You can also press **Open a folder on this computer** and pick any Python project.
+To stop the app, close the window or press `Ctrl+C` in the terminal.
+
+### 5. Build the desktop app
+
+Build each app on its own system: the Mac app on a Mac, the Windows app on Windows.
+
+**Mac** (Terminal):
+
+```bash
+npm run dist:mac
+```
+
+The files appear in the `release` folder: a `.dmg` (such as `release/Foothold-0.1.0-arm64.dmg`) and a `.zip`.
+Open the `.dmg` and drag **Foothold** to **Applications**.
+
+The app isn't signed, so the first time you open it:
+
+1. In **Applications**, right-click **Foothold** and choose **Open**.
+2. Click **Open** again in the warning.
+
+If macOS says the app "is damaged and can't be opened", run this once, then open it again:
+
+```bash
+xattr -cr "/Applications/Foothold.app"
+```
+
+**Windows** (PowerShell):
+
+```powershell
+npm run dist:win
+```
+
+The files appear in the `release` folder:
+
+- `release\Foothold Setup 0.1.0.exe`: the installer (adds a desktop and Start menu shortcut)
+- `release\Foothold 0.1.0.exe`: the portable version (runs without installing)
+
+The app isn't signed, so the first time Windows may show "Windows protected your PC".
+Click **More info**, then **Run anyway**.
+
+**No Mac or Windows computer?** GitHub can build both: open the repo on GitHub, then **Actions**, **Build apps**,
+**Run workflow**. After about 10 minutes, the run page has two downloads at the bottom: `code-map-mac` and `code-map-windows`.
+
+### 6. Updating
+
+Inside the `code-map` folder:
+
+```bash
+git pull
+npm install
+```
+
+Then `npm run dev` runs the new version. To rebuild the desktop app cleanly, delete the old build folders first:
+
+**Mac / Linux:**
+
+```bash
+rm -rf out release
+npm run dist:mac
+```
+
+**Windows (PowerShell):**
+
+```powershell
+Remove-Item -Recurse -Force out, release -ErrorAction SilentlyContinue
+npm run dist:win
+```
+
+Before installing the new build, quit Foothold. On Mac, also eject any old **Foothold** disk in Finder and
+replace the app in **Applications**.
+
+### 7. Claude API key (optional)
+
+Without a key you still get the full map. With one, Claude writes a short name for every block, hover notes and the
+dashed "AI-guessed" links.
+
+1. Create a key at [console.anthropic.com/settings/keys](https://console.anthropic.com/settings/keys)
+   (it starts with `sk-ant-`). Your account needs some credit.
+2. In Foothold, click the **gear icon** (Settings) at the top of the side panel.
+3. Choose the **Claude** section, paste the key into **Claude API key**, and press **Save key**.
+4. Close Settings and press **Explain with Claude**.
+
+The key is stored encrypted on your computer only. Tip: pick **Haiku** under **Model** while testing, because it costs the least.
+
+### 8. Troubleshooting
+
+**`Error: Electron uninstall` when you run `npm run dev`**
+
+Electron's program didn't finish downloading during `npm install`. Run its installer again
+(same on Mac, Linux and Windows):
+
+```bash
+node node_modules/electron/install.js
+```
+
+If it still fails on a Mac, write the missing `path.txt` file by hand:
+
+```bash
+printf "Electron.app/Contents/MacOS/Electron" > node_modules/electron/path.txt
+```
+
+On Windows (PowerShell), the same fix is:
+
+```powershell
+Set-Content -NoNewline node_modules\electron\path.txt "electron.exe"
+```
+
+**The built app still shows the old design**
+
+The build reused old files. Do the clean rebuild from [step 6](#6-updating) (delete `out` and `release`, then build again),
+quit the old app, and install the new one.
+
+### Other commands
+
+| Command | What it does |
+| --- | --- |
+| `npm test` | Runs the parser and layout tests |
+| `npm run typecheck` | Checks the TypeScript for mistakes |
 
 ## What it does
 
@@ -26,25 +194,6 @@ Built for the Nmkkn AI Hackathon (Nov–Dec 2026). For build steps, status and k
 - **Search** (Ctrl+F): find a file, function or step and jump to it.
 - **Step through:** walks the code in run order from the entry point, going into functions it calls. Use ← and → keys. Nothing is executed; it follows the code's text.
 - Dark and light themes, a resizable side panel and a short first-run hint.
-
-## Run it
-
-You need [Node.js](https://nodejs.org) 20 or newer.
-
-```
-npm install
-npm run dev
-```
-
-| Command | What it does |
-| --- | --- |
-| `npm run dev` | Opens the app with live reload |
-| `npm test` | Runs the parser and layout tests |
-| `npm run typecheck` | Checks the TypeScript for mistakes |
-| `npm run dist:win` | Windows installer and portable `.exe` into `release/` (run on Windows) |
-| `npm run dist:mac` | Mac `.dmg` and `.zip` with `Foothold.app` into `release/` (run on a Mac) |
-
-You can also build both on GitHub: Actions tab, **Build apps**, **Run workflow**. See HANDOFF.md.
 
 ## How it's organised
 
