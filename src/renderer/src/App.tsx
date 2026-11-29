@@ -3,6 +3,7 @@ import { ReactFlowProvider } from '@xyflow/react'
 import type { AiNotes, AiStatus, Progress, RepoGraph, Settings } from '../../shared/types'
 import type { LayoutResult } from './layout/compute'
 import { LayoutClient } from './layout/client'
+import { applyMoves, loadMoves, saveMoves, type Moved } from './layout/positions'
 import type { LinkToggles, ViewState } from './layout/flow'
 import { expandedForLevel, indexGraph, revealIn, titleOf } from './lib/graph'
 import { search } from './lib/search'
@@ -91,6 +92,19 @@ export default function App() {
   const [level, setLevel] = useState<Level | null>('functions')
   const [layout, setLayout] = useState<LayoutResult | null>(null)
   const [layoutBusy, setLayoutBusy] = useState(false)
+  // Boxes the user dragged, remembered per repo.
+  const [moved, setMoved] = useState<Moved>({})
+  const placed = useMemo(() => (layout ? applyMoves(layout, moved) : null), [layout, moved])
+  const moveBox = useCallback((id: string, pos: { x: number; y: number }) => setMoved((m) => ({ ...m, [id]: pos })), [])
+  useEffect(() => {
+    if (!graph) return
+    const t = window.setTimeout(() => saveMoves(graph.repo, moved), 300)
+    return () => window.clearTimeout(t)
+  }, [graph, moved])
+  const resetLayout = () => {
+    setMoved({})
+    setFitKey((k) => k + 1)
+  }
   const [toggles, setToggles] = useState<LinkToggles>({ import: true, call: true, logical: true })
   const [selected, setSelected] = useState<string | null>(null)
   const [featureId, setFeatureId] = useState<string | null>(null)
@@ -150,6 +164,7 @@ export default function App() {
     setAi(EMPTY_AI)
     setAiStatus(null)
     setLayout(null)
+    setMoved(loadMoves(g.repo))
     setLevel('functions')
     setExpanded(expandedForLevel(g, 'functions'))
     setGraph(g)
@@ -299,6 +314,8 @@ export default function App() {
         onFolder={openFolder}
         level={level}
         onLevel={chooseLevel}
+        movedCount={Object.keys(moved).length}
+        onResetLayout={resetLayout}
         toggles={toggles}
         onToggles={setToggles}
         query={query}
@@ -332,6 +349,8 @@ export default function App() {
               graph={graph}
               index={index}
               layout={layout}
+              placed={placed}
+              onMove={moveBox}
               busy={layoutBusy}
               ai={ai}
               view={view}

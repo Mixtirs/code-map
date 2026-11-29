@@ -11,7 +11,8 @@ import {
   Settings as SettingsIcon,
   Square,
   Sun,
-  TriangleAlert
+  TriangleAlert,
+  RotateCcw
 } from 'lucide-react'
 import type { AiNotes, AiStatus, Progress, RepoGraph, Settings } from '../../../shared/types'
 import type { LinkToggles } from '../layout/flow'
@@ -42,6 +43,9 @@ interface Props {
   // view
   level: Level | null
   onLevel: (l: Level) => void
+  /** How many boxes the user dragged by hand */
+  movedCount: number
+  onResetLayout: () => void
   toggles: LinkToggles
   onToggles: (t: LinkToggles) => void
   // search
@@ -226,6 +230,14 @@ export function SidePanel(p: Props) {
                     {l === 'files' ? 'Files' : l === 'functions' ? 'Functions' : 'Blocks'}
                   </button>
                 ))}
+              </div>
+              <div className="row-between layout-row">
+                <span className="small muted">
+                  {p.movedCount > 0 ? `${p.movedCount} box${p.movedCount === 1 ? '' : 'es'} moved by hand` : 'Drag any box to move it'}
+                </span>
+                <button className="btn btn-small" onClick={p.onResetLayout} disabled={p.movedCount === 0} title="Put every box back where the automatic layout puts it">
+                  <RotateCcw size={13} /> Reset layout
+                </button>
               </div>
               <h3 className="section-label">Links
               </h3>

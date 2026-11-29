@@ -11,7 +11,11 @@ import { Legend } from './Legend'
 interface Props {
   graph: RepoGraph
   index: GraphIndex
+  /** The automatic layout (used to know when a new one arrives) */
   layout: LayoutResult | null
+  /** The same layout with the user's dragged boxes applied (what is drawn) */
+  placed: LayoutResult | null
+  onMove: (id: string, pos: { x: number; y: number }) => void
   busy: boolean
   ai: AiNotes
   view: ViewState
@@ -42,9 +46,10 @@ export function Diagram(p: Props) {
   const lastFocus = useRef(-1)
 
   const { nodes, edges } = useMemo<{ nodes: Node<MapNodeData>[]; edges: Edge[] }>(() => {
-    if (!p.layout) return { nodes: [], edges: [] }
-    return buildFlow(p.graph, p.index, p.layout, p.ai, p.view, cache.current)
-  }, [p.graph, p.index, p.layout, p.ai, p.view])
+    if (!p.placed) return { nodes: [], edges: [] }
+    return buildFlow(p.graph, p.index, p.placed, p.ai, p.view, cache.current)
+  }, [p.graph, p.index, p.placed, p.ai, p.view])
+  const dragging = useRef(false)
 
   // New repo: forget cached nodes.
   useEffect(() => {
@@ -84,14 +89,16 @@ export function Diagram(p: Props) {
       }
       if (focusLayout.current.layout === p.layout) return
     }
-    const box = p.layout.boxes.find((b) => b.id === p.focus!.id)
+    const box = (p.placed ?? p.layout).boxes.find((b) => b.id === p.focus!.id)
     if (!box) return
     lastFocus.current = p.focus.key
     const z = Math.max(flow.getZoom(), box.kind === 'file' ? 0.5 : 0.9)
     flow.setCenter(box.ax + Math.min(box.w, 600) / 2, box.ay + Math.min(box.h, 320) / 2, { zoom: Math.min(z, 1.4), duration: 450 })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [p.layout, p.fitKey, p.focus, flow])
 
   const startHover = (id: string, e: React.MouseEvent) => {
+    if (dragging.current) return
     if (hoverTimer.current) window.clearTimeout(hoverTimer.current)
     const rect = wrapper.current!.getBoundingClientRect()
     const x = e.clientX - rect.left
@@ -117,7 +124,16 @@ export function Diagram(p: Props) {
           onNodeMouseMove={(e, n) => (hover?.id === n.id ? undefined : startHover(n.id, e))}
           onNodeMouseLeave={endHover}
           onMoveStart={endHover}
-          nodesDraggable={false}
+          onNodesChange={(changes) => {
+            for (const c of changes.getByType('position')) if (c.position) p.onMove(c.id, c.position)
+          }}
+          onNodeDragStart={() => {
+            dragging.current = true
+            endHover()
+          }}
+          onNodeDragStop={() => (dragging.current = false)}
+          nodeDragThreshold={4}
+          nodesDraggable
           nodesConnectable={false}
           edgesFocusable={false}
           elementsSelectable

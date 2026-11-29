@@ -415,3 +415,8 @@ select.input { cursor: pointer; }
 .field-label { display: flex; align-items: center; gap: 6px; font-weight: 600; font-size: 13px; }
 .field-help { font-size: 12px; color: var(--muted); line-height: 1.45; }
 .modal-actions { display: flex; justify-content: flex-end; gap: 8px; }
+
+/* ---- Moving boxes by hand ---- */
+.layout-row { margin-top: 2px; }
+.layout-row .btn:disabled { opacity: 0.45; }
+.react-flow__node.dragging > .node { cursor: grabbing; box-shadow: var(--shadow); }

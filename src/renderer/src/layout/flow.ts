@@ -141,8 +141,6 @@ export function buildFlow(
       type: box.kind,
       position: { x: box.x, y: box.y },
       parentId: box.parentId,
-      extent: box.parentId ? 'parent' : undefined,
-      draggable: false,
       selectable: true,
       style: { width: box.w, height: box.h },
       width: box.w,
