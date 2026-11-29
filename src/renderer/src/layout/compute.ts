@@ -62,7 +62,18 @@ const stackSize = (blocks: Block[], expanded: Set<string>) => {
   return { w, h }
 }
 
-export async function computeLayout(graph: RepoGraph, expanded: Set<string>): Promise<LayoutResult> {
+/** Settings that change the layout itself. */
+export interface LayoutOpts {
+  spacing: 'compact' | 'comfortable'
+  /** LR: files flow left to right. TB: top to bottom. */
+  direction: 'LR' | 'TB'
+}
+export const DEFAULT_LAYOUT_OPTS: LayoutOpts = { spacing: 'comfortable', direction: 'LR' }
+
+export async function computeLayout(graph: RepoGraph, expanded: Set<string>, opts: LayoutOpts = DEFAULT_LAYOUT_OPTS): Promise<LayoutResult> {
+  const compact = opts.spacing === 'compact'
+  const colGap = compact ? 30 : SIZE.colGap
+  const rowGap = compact ? 18 : SIZE.rowGap
   const boxes: Box[] = []
   const fileSizes = new Map<string, { w: number; h: number }>()
   const fileChildren = new Map<string, Box[]>()
@@ -107,14 +118,14 @@ export async function computeLayout(graph: RepoGraph, expanded: Set<string>): Pr
       const c = colH.indexOf(Math.min(...colH))
       colOf[i] = c
       yOf[i] = colH[c]
-      colH[c] += f.h + SIZE.rowGap
+      colH[c] += f.h + rowGap
       colW[c] = Math.max(colW[c], f.w)
     })
     const colX: number[] = []
     let x = SIZE.pad * 2
     for (let c = 0; c < cols; c++) {
       colX[c] = x
-      x += colW[c] + SIZE.colGap
+      x += colW[c] + colGap
     }
     const kids: Box[] = []
     fns.forEach((f, i) => {
@@ -134,8 +145,8 @@ export async function computeLayout(graph: RepoGraph, expanded: Set<string>): Pr
       if (f.open) placeBlocks(f.fn.blocks, f.fn.id, SIZE.fnHeader, w - SIZE.pad * 2, kids)
     })
     fileSizes.set(file.id, {
-      w: Math.max(SIZE.collapsedFileW, x - SIZE.colGap + SIZE.pad * 2),
-      h: SIZE.fileHeader + Math.max(...colH) - SIZE.rowGap + SIZE.pad * 2
+      w: Math.max(SIZE.collapsedFileW, x - colGap + SIZE.pad * 2),
+      h: SIZE.fileHeader + Math.max(...colH) - rowGap + SIZE.pad * 2
     })
     fileChildren.set(file.id, kids)
   }
@@ -161,12 +172,12 @@ export async function computeLayout(graph: RepoGraph, expanded: Set<string>): Pr
     id: 'root',
     layoutOptions: {
       'elk.algorithm': 'layered',
-      'elk.direction': 'RIGHT',
-      'elk.spacing.nodeNode': '60',
-      'elk.layered.spacing.nodeNodeBetweenLayers': '120',
+      'elk.direction': opts.direction === 'TB' ? 'DOWN' : 'RIGHT',
+      'elk.spacing.nodeNode': compact ? '36' : '60',
+      'elk.layered.spacing.nodeNodeBetweenLayers': compact ? '70' : '120',
       'elk.layered.considerModelOrder.strategy': 'NODES_AND_EDGES',
       'elk.separateConnectedComponents': 'true',
-      'elk.spacing.componentComponent': '80'
+      'elk.spacing.componentComponent': compact ? '48' : '80'
     },
     children: graph.files.map((f) => ({ id: f.id, width: fileSizes.get(f.id)!.w, height: fileSizes.get(f.id)!.h })),
     edges: [...fileEdges.entries()].map(([id, e]) => ({ id, sources: [e.source], targets: [e.target] }))

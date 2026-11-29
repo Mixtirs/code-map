@@ -1,5 +1,5 @@
 import type { RepoGraph } from '../../../shared/types'
-import type { LayoutResult } from './compute'
+import type { LayoutOpts, LayoutResult } from './compute'
 import { computeLayout } from './compute'
 
 // Talks to the layout worker. Only the newest request matters: older answers
@@ -39,9 +39,10 @@ export class LayoutClient {
   }
 
   private lastExpanded = new Set<string>()
+  private lastOpts: LayoutOpts | undefined
 
   private fallback(cb: (r: LayoutResult) => void) {
-    computeLayout(this.graph!, this.lastExpanded).then(cb)
+    computeLayout(this.graph!, this.lastExpanded, this.lastOpts).then(cb)
   }
 
   setGraph(graph: RepoGraph) {
@@ -50,17 +51,18 @@ export class LayoutClient {
   }
 
   /** Resolves with the layout, or null if a newer request replaced this one. */
-  layout(expanded: Set<string>): Promise<LayoutResult | null> {
+  layout(expanded: Set<string>, opts?: LayoutOpts): Promise<LayoutResult | null> {
     const id = ++this.reqId
     this.lastExpanded = expanded
-    if (!this.worker) return computeLayout(this.graph!, expanded).then((r) => (id === this.reqId ? r : null))
+    this.lastOpts = opts
+    if (!this.worker) return computeLayout(this.graph!, expanded, opts).then((r) => (id === this.reqId ? r : null))
     return new Promise((resolve) => {
       for (const [old, cb] of this.pending) {
         this.pending.delete(old)
         ;(cb as unknown as (r: LayoutResult | null) => void)(null)
       }
       this.pending.set(id, resolve as (r: LayoutResult) => void)
-      this.worker!.postMessage({ type: 'layout', reqId: id, expanded: [...expanded] })
+      this.worker!.postMessage({ type: 'layout', reqId: id, expanded: [...expanded], opts })
     })
   }
 

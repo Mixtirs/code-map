@@ -27,15 +27,19 @@ const FeaturesSchema = z.object({
   )
 })
 
-const FILE_SYSTEM = `You help beginners understand real Python code.
+const fileSystem = (length: 'short' | 'detailed') => `You help beginners understand real Python code.
 You get one source file (with line numbers) and a list of numbered parts of it:
 functions (F1, F2, ...) and blocks (B1, B2, ...). A block is one step inside a function:
 a few simple lines, or an if / for / while / try / with / match and its branches.
 
-For every function, write a one-sentence summary of what it does for the app.
+For every function, write ${length === 'short' ? 'a one-sentence summary' : 'a summary of one or two sentences'} of what it does for the app.
 For every block, write:
 - name: 2 to 5 words, Title Case, saying what the step does (e.g. "Load Saved Todos", "Retry On Timeout"). No code, no function names in backticks.
-- purpose: 1 or 2 short plain-English sentences a beginner understands, saying what the step does and why. Avoid jargon; if you must use a term, explain it.
+- purpose: ${
+  length === 'short'
+    ? '1 short plain-English sentence (under 20 words) a beginner understands, saying what the step does and why.'
+    : '2 or 3 plain-English sentences a beginner understands: what the step does, why it is there, and anything that might surprise a newcomer.'
+} Avoid jargon; if you must use a term, explain it.
 
 Use every ref exactly once, exactly as given. Be accurate: describe what the code really does.`
 
@@ -54,6 +58,7 @@ export class AiRunner {
   constructor(
     private apiKey: string,
     private model: string,
+    private noteLength: 'short' | 'detailed',
     private cacheDir: string
   ) {}
 
@@ -166,7 +171,7 @@ export class AiRunner {
 
     if (process.env['CODEMAP_FAKE_AI']) return fakeFileNotes(fnRefs, blockRefs, file)
 
-    const key = 'file-' + hash(this.model, FILE_SYSTEM, prompt)
+    const key = 'file-' + hash(this.model, fileSystem(this.noteLength), prompt)
     const cached = this.cacheGet<Pick<AiNotes, 'blocks' | 'functions'>>(key)
     if (cached) return cached
 
@@ -176,7 +181,7 @@ export class AiRunner {
       betas: ['server-side-fallback-2026-07-01'],
       fallbacks: 'default',
       output_config: { effort: 'low', format: betaZodOutputFormat(FileNotesSchema) },
-      system: FILE_SYSTEM,
+      system: fileSystem(this.noteLength),
       messages: [{ role: 'user', content: prompt }]
     })
     if (res.stop_reason === 'refusal') throw new Error(`Claude declined to describe ${file.path}.`)

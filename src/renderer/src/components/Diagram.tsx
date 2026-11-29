@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ReactFlow, Background, Controls, MiniMap, useReactFlow, useViewportStore, type Edge, type Node } from '@xyflow/react'
-import type { AiNotes, RepoGraph } from '../../../shared/types'
+import { ReactFlow, Background, BackgroundVariant, Controls, MiniMap, useReactFlow, useViewportStore, type Edge, type Node } from '@xyflow/react'
+import type { AiNotes, Prefs, RepoGraph } from '../../../shared/types'
 import type { LayoutResult } from '../layout/compute'
 import { buildFlow, collectLinks, type LinkEdgeData, type MapNodeData, type ViewState } from '../layout/flow'
 import { routeLinks, type Pt } from '../layout/route'
@@ -23,6 +23,7 @@ interface Props {
   ai: AiNotes
   view: ViewState
   dark: boolean
+  prefs: Prefs
   hasKey: boolean
   onSelect: (id: string | null) => void
   onToggle: (id: string) => void
@@ -31,6 +32,8 @@ interface Props {
   /** Centre on this id when focusKey changes */
   focus: { id: string; key: number; waitLayout: boolean } | null
 }
+
+const THICKNESS: Record<Prefs['linkThickness'], number> = { thin: 0.7, normal: 1, thick: 1.5 }
 
 // Zoom buckets: labels change size and detail with zoom, so they stay readable.
 const zoomClass = (z: number) => (z < 0.22 ? 'zoom-far' : z < 0.6 ? 'zoom-mid' : 'zoom-near')
@@ -46,6 +49,8 @@ export function Diagram(p: Props) {
   const zoom = zoomClass(z)
   const inv = Math.min(10, Math.max(1, 0.8 / z))
   const lastFit = useRef(-1)
+  // Camera moves glide with full motion and jump otherwise.
+  const motion = p.prefs.motion === 'full' ? 1 : 0
   const lastFocus = useRef(-1)
 
   const [linkHover, setLinkHover] = useState<{ id: string; x: number; y: number } | null>(null)
@@ -64,16 +69,16 @@ export function Diagram(p: Props) {
       const moving = new Set(p.placed.boxes.filter((b) => chainOf(p.index, b.id).includes(dragId)).map((b) => b.id))
       const only = new Set(links.filter((l) => moving.has(l.from) || moving.has(l.to)).map((l) => l.key))
       r = new Map(lastRoutes.current)
-      for (const [k, v] of routeLinks(p.placed.boxes, links, 'LR', only)) r.set(k, v)
-    } else r = routeLinks(p.placed.boxes, links, 'LR')
+      for (const [k, v] of routeLinks(p.placed.boxes, links, p.prefs.direction, only)) r.set(k, v)
+    } else r = routeLinks(p.placed.boxes, links, p.prefs.direction)
     lastRoutes.current = r
     return r
-  }, [p.placed, p.index, links, dragId])
+  }, [p.placed, p.index, links, dragId, p.prefs.direction])
   const { nodes, edges } = useMemo<{ nodes: Node<MapNodeData>[]; edges: Edge<LinkEdgeData>[] }>(() => {
     if (!p.placed) return { nodes: [], edges: [] }
-    const look = { style: 'stepped' as const, thickness: 1, hovered: linkHover?.id ?? null }
+    const look = { style: p.prefs.linkStyle, thickness: THICKNESS[p.prefs.linkThickness], hovered: linkHover?.id ?? null, signatures: p.prefs.signatures }
     return buildFlow(p.index, p.placed, p.ai, p.view, links, routes, look, cache.current)
-  }, [p.index, p.placed, p.ai, p.view, links, routes, linkHover?.id])
+  }, [p.index, p.placed, p.ai, p.view, links, routes, linkHover?.id, p.prefs.linkStyle, p.prefs.linkThickness, p.prefs.signatures])
   const dragging = useRef(false)
 
   // New repo: forget cached nodes.
@@ -89,7 +94,7 @@ export function Diagram(p: Props) {
   const fitPending = useRef<LayoutResult | null>(null)
   useEffect(() => {
     if (!p.layout) return
-    const fit = () => requestAnimationFrame(() => flow.fitView({ padding: 0.08, duration: 350 }))
+    const fit = () => requestAnimationFrame(() => flow.fitView({ padding: 0.08, duration: 350 * motion }))
     if (lastFit.current !== p.fitKey) {
       lastFit.current = p.fitKey
       fitPending.current = p.layout
@@ -118,7 +123,7 @@ export function Diagram(p: Props) {
     if (!box) return
     lastFocus.current = p.focus.key
     const z = Math.max(flow.getZoom(), box.kind === 'file' ? 0.5 : 0.9)
-    flow.setCenter(box.ax + Math.min(box.w, 600) / 2, box.ay + Math.min(box.h, 320) / 2, { zoom: Math.min(z, 1.4), duration: 450 })
+    flow.setCenter(box.ax + Math.min(box.w, 600) / 2, box.ay + Math.min(box.h, 320) / 2, { zoom: Math.min(z, 1.4), duration: 450 * motion })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [p.layout, p.fitKey, p.focus, flow])
 
@@ -186,8 +191,18 @@ export function Diagram(p: Props) {
           proOptions={{ hideAttribution: true }}
           forceColorMode={p.dark ? 'dark' : 'light'}
         >
-          <Background gap={24} size={1} />
+          {p.prefs.background !== 'plain' && (
+            <Background
+              key={p.prefs.background}
+              variant={p.prefs.background === 'grid' ? BackgroundVariant.Lines : BackgroundVariant.Dots}
+              gap={p.prefs.background === 'grid' ? 48 : 24}
+              size={1}
+              lineWidth={0.5}
+              color={p.prefs.background === 'grid' ? 'var(--canvas-grid)' : undefined}
+            />
+          )}
           <Controls showInteractive={false} position="bottom-right" />
+          {p.prefs.minimap && (
           <MiniMap
             pannable
             zoomable
@@ -195,6 +210,7 @@ export function Diagram(p: Props) {
             nodeColor={(n) => (n.type === 'file' ? 'var(--mini-file)' : n.type === 'function' ? 'var(--mini-fn)' : 'var(--mini-block)')}
             maskColor="var(--mini-mask)"
           />
+          )}
         </ReactFlow>
         <ArrowDefs />
         {linkHover && hoveredLink && (

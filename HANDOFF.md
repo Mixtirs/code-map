@@ -1,6 +1,6 @@
 # Foothold: handoff notes
 
-Everything you need to finish, build and demo Foothold (called Code Map while we built it) on your own. Last updated Tue 24 Nov 2026.
+Everything you need to finish, build and demo Foothold (called Code Map while we built it) on your own. Last updated Sun 29 Nov 2026.
 
 ## Status
 
@@ -20,6 +20,19 @@ Everything you need to finish, build and demo Foothold (called Code Map while we
 The app is now called **Foothold**, with a new look and icon. Brand notes, the review results and the link to the brand
 guide are in [brand/BRAND.md](brand/BRAND.md). One side effect: an installed app keeps its settings in a folder named
 after the app, so after installing the new build, paste your Claude API key into Settings once more.
+
+## Movable map and more Settings (29 Nov)
+
+- **Drag any box** (file, function or step). Positions are saved per repo and come back when you reopen it.
+  **Reset layout** (under Zoom level) puts everything back.
+- **Links go around boxes.** They always leave a box on the right and arrive on the left (bottom and top when the map
+  runs top to bottom), each link gets its own connection point, and the arrow stops just outside the box.
+- **Select a function** and its links turn the accent colour and get thicker; everything unrelated fades.
+  **Hover a link** to see what it is and "from → to".
+- **Settings** has four sections: Appearance (accent colour, theme, text size, spacing, background),
+  Map (direction, link style, thickness, signatures, minimap, starting zoom level), Motion, and Claude
+  (key, model, note length). Every change applies at once and is saved; **Reset to defaults** keeps your API key.
+  The accent replaces Lavender only: Slate, Mist, Steel and the logo never change.
 
 ## First things to check on your laptop
 
@@ -102,7 +115,10 @@ git push origin v0.1.0
   The model list is `AI_MODELS` in `src/shared/types.ts`.
 - `src/main/settings.ts`: the API key is encrypted with the system keychain. The `ANTHROPIC_API_KEY` environment variable also works.
 - `src/renderer/src/App.tsx`: all screen state (what's open, the selection, step-through, theme).
-- `src/renderer/src/layout/`: positions boxes in a web worker. `flow.ts` turns positions into React Flow boxes and lines.
+- `src/renderer/src/layout/`: positions boxes in a web worker (`compute.ts`). `positions.ts` applies boxes the user dragged
+  and saves them per repo. `route.ts` draws links around boxes (A* on a small grid, see the comment at its top).
+  `flow.ts` turns all of that into React Flow boxes and lines; `components/LinkEdge.tsx` draws one line.
+- `src/shared/types.ts`: `Prefs` and `DEFAULT_PREFS` list every setting and its default, `ACCENTS` the accent presets.
 - `src/renderer/src/components/`: `SidePanel`, `Diagram`, `MapNodes` (the boxes), `HoverCard`, `CodeViewer`, `SettingsDialog`, `Legend`, `FirstRun`.
 - `src/renderer/src/styles.css`: every colour is a variable at the top, with a dark and a light set.
   `kinds.ts` holds the block types, their labels and icons.

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ReactFlowProvider } from '@xyflow/react'
-import type { AiNotes, AiStatus, Progress, RepoGraph, Settings } from '../../shared/types'
+import { DEFAULT_PREFS, type AiNotes, type AiStatus, type Prefs, type Progress, type RepoGraph, type Settings, type SettingsUpdate } from '../../shared/types'
 import type { LayoutResult } from './layout/compute'
 import { LayoutClient } from './layout/client'
 import { applyMoves, loadMoves, saveMoves, type Moved } from './layout/positions'
@@ -45,6 +45,8 @@ function useSystemDark() {
   return dark
 }
 
+const FONT_SCALE: Record<Prefs['fontSize'], number> = { small: 0.9, medium: 1, large: 1.12, xlarge: 1.25 }
+
 type Focus = { id: string; key: number; waitLayout: boolean }
 
 export default function App() {
@@ -52,14 +54,32 @@ export default function App() {
   const [settings, setSettings] = useState<Settings | null>(null)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const systemDark = useSystemDark()
-  const dark = settings?.theme === 'dark' || (settings?.theme !== 'light' && systemDark)
+  const prefs: Prefs = settings ?? DEFAULT_PREFS
+  const prefsRef = useRef(prefs)
+  prefsRef.current = prefs
+  const dark = prefs.theme === 'dark' || (prefs.theme !== 'light' && systemDark)
   useEffect(() => {
     window.api.getSettings().then(setSettings)
+  }, [])
+  // Every setting applies the moment it changes: shown at once, saved right after.
+  const updateSettings = useCallback(async (u: SettingsUpdate) => {
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    const { apiKey, reset, ...prefsPart } = u
+    if (!reset) setSettings((s) => (s ? { ...s, ...prefsPart } : s))
+    const saved = await window.api.saveSettings(u)
+    setSettings(saved)
+    return saved
   }, [])
   useEffect(() => {
     document.documentElement.dataset.theme = dark ? 'dark' : 'light'
   }, [dark])
-  const toggleTheme = async () => setSettings(await window.api.saveSettings({ theme: dark ? 'light' : 'dark' }))
+  useEffect(() => {
+    const root = document.documentElement
+    root.style.setProperty('--lav', prefs.accent)
+    root.style.setProperty('--ui-scale', String(FONT_SCALE[prefs.fontSize] ?? 1))
+    root.dataset.motion = prefs.motion
+  }, [prefs.accent, prefs.fontSize, prefs.motion])
+  const toggleTheme = () => updateSettings({ theme: dark ? 'light' : 'dark' })
 
   // ---- panel ----
   const [panelOpen, setPanelOpen] = useState(true)
@@ -141,11 +161,12 @@ export default function App() {
   const layoutClient = useRef<LayoutClient | null>(null)
   if (!layoutClient.current) layoutClient.current = new LayoutClient()
   useEffect(() => () => layoutClient.current?.dispose(), [])
+  const layoutOpts = useMemo(() => ({ spacing: prefs.spacing, direction: prefs.direction }), [prefs.spacing, prefs.direction])
   useEffect(() => {
     if (!graph) return
     let live = true
     setLayoutBusy(true)
-    layoutClient.current!.layout(expanded).then((r) => {
+    layoutClient.current!.layout(expanded, layoutOpts).then((r) => {
       if (!live || !r) return
       setLayout(r)
       setLayoutBusy(false)
@@ -153,7 +174,7 @@ export default function App() {
     return () => {
       live = false
     }
-  }, [graph, expanded])
+  }, [graph, expanded, layoutOpts])
 
   const showGraph = (g: RepoGraph) => {
     layoutClient.current!.setGraph(g)
@@ -165,8 +186,9 @@ export default function App() {
     setAiStatus(null)
     setLayout(null)
     setMoved(loadMoves(g.repo))
-    setLevel('functions')
-    setExpanded(expandedForLevel(g, 'functions'))
+    const level = prefsRef.current.defaultLevel
+    setLevel(level)
+    setExpanded(expandedForLevel(g, level))
     setGraph(g)
     setFitKey((k) => k + 1)
     if (!store.get('codemap.tipSeen')) setTip(true)
@@ -355,6 +377,7 @@ export default function App() {
               ai={ai}
               view={view}
               dark={dark}
+              prefs={prefs}
               hasKey={!!settings?.hasApiKey}
               onSelect={(id) => {
                 setSelected(id)
@@ -377,7 +400,7 @@ export default function App() {
           <EmptyState onExample={load} onFolder={openFolder} />
         )}
       </main>
-      {settingsOpen && settings && <SettingsDialog settings={settings} onSave={setSettings} onClose={() => setSettingsOpen(false)} />}
+      {settingsOpen && settings && <SettingsDialog settings={settings} onChange={updateSettings} onClose={() => setSettingsOpen(false)} />}
     </div>
   )
 }

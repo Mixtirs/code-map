@@ -107,7 +107,7 @@ ipcMain.handle('repo:source', (_e, fileId: string) => current?.sources.get(fileI
 ipcMain.handle('settings:get', () => getSettings())
 ipcMain.handle('settings:save', (_e, update) => {
   const s = saveSettings(update)
-  if (update.theme) nativeTheme.themeSource = update.theme
+  nativeTheme.themeSource = s.theme
   return s
 })
 
@@ -120,7 +120,8 @@ ipcMain.handle('ai:run', async (event) => {
     return
   }
   ai?.cancel()
-  const runner = new AiRunner(key, getSettings().model, join(app.getPath('userData'), 'ai-cache'))
+  const settings = getSettings()
+  const runner = new AiRunner(key, settings.model, settings.noteLength, join(app.getPath('userData'), 'ai-cache'))
   ai = runner
   const target = current
   await runner.run(

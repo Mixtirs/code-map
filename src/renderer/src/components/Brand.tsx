@@ -18,7 +18,7 @@ export function AppIcon({ className }: { className?: string }) {
       <rect width="64" height="64" rx="14" fill="var(--slate)" />
       <path d="M21 34V21.5h13" stroke="var(--mist)" strokeWidth="4" fill="none" strokeLinejoin="round" />
       <rect x="12" y="34" width="18" height="18" rx="3.5" fill="var(--mist)" />
-      <rect x="34" y="12" width="18" height="18" rx="3.5" fill="var(--lav)" />
+      <rect x="34" y="12" width="18" height="18" rx="3.5" fill="var(--brand-lav)" />
     </svg>
   )
 }

@@ -133,12 +133,71 @@ export const AI_MODELS = [
   { id: 'claude-haiku-5-5', label: 'Claude Haiku 5.5 (cheapest)' }
 ] as const
 
-export interface Settings {
+/** Everything in Settings except the API key. Applied live and saved between sessions. */
+export interface Prefs {
+  // Appearance
+  /** Replaces the brand Lavender. Slate, Mist and Steel never change. */
+  accent: string
+  theme: 'system' | 'dark' | 'light'
+  fontSize: 'small' | 'medium' | 'large' | 'xlarge'
+  spacing: 'compact' | 'comfortable'
+  background: 'dots' | 'grid' | 'plain'
+  // Map
+  direction: 'LR' | 'TB'
+  linkStyle: 'curved' | 'stepped' | 'straight'
+  linkThickness: 'thin' | 'normal' | 'thick'
+  signatures: boolean
+  minimap: boolean
+  defaultLevel: 'files' | 'functions' | 'blocks'
+  // Motion
+  motion: 'full' | 'reduced' | 'off'
+  // Claude
+  model: string
+  noteLength: 'short' | 'detailed'
+}
+
+export const BRAND_ACCENT = '#a396e6'
+
+export const DEFAULT_PREFS: Prefs = {
+  accent: BRAND_ACCENT,
+  theme: 'system',
+  fontSize: 'medium',
+  spacing: 'comfortable',
+  background: 'dots',
+  direction: 'LR',
+  linkStyle: 'stepped',
+  linkThickness: 'normal',
+  signatures: true,
+  minimap: true,
+  defaultLevel: 'functions',
+  motion: 'full',
+  model: 'claude-opus-5-5',
+  noteLength: 'short'
+}
+
+/** Accent presets: soft, mid-light tones that sit on Slate and on Mist like the brand Lavender does. */
+export const ACCENTS = [
+  { id: BRAND_ACCENT, label: 'Lavender (Foothold)' },
+  { id: '#c792e0', label: 'Lilac' },
+  { id: '#e293b4', label: 'Rose' },
+  { id: '#e8a07e', label: 'Apricot' },
+  { id: '#d8b878', label: 'Sand' },
+  { id: '#8cc5a2', label: 'Sage' },
+  { id: '#7dbbe0', label: 'Sky' },
+  { id: '#8fa8eb', label: 'Periwinkle' }
+] as const
+
+export interface Settings extends Prefs {
   hasApiKey: boolean
   /** true when the key comes from the ANTHROPIC_API_KEY environment variable */
   keyFromEnv: boolean
-  model: string
-  theme: 'system' | 'dark' | 'light'
+}
+
+export type SettingsUpdate = Partial<Prefs> & {
+  /** a new key, or null to remove the saved one */
+  apiKey?: string | null
+  /** put every preference back to its default (the API key is kept) */
+  reset?: boolean
 }
 
 /** What the preload script exposes to the screen as window.api */
@@ -148,7 +207,7 @@ export interface CodeMapApi {
   onProgress(cb: (p: Progress) => void): () => void
   getSource(fileId: string): Promise<string | null>
   getSettings(): Promise<Settings>
-  saveSettings(s: { apiKey?: string | null; model?: string; theme?: Settings['theme'] }): Promise<Settings>
+  saveSettings(s: SettingsUpdate): Promise<Settings>
   /** Starts naming blocks and grouping features for the repo that is loaded now. */
   runAi(): Promise<void>
   cancelAi(): Promise<void>

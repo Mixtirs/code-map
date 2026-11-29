@@ -14,7 +14,7 @@ self.addEventListener('message', async (e: MessageEvent) => {
   }
   if (msg.type === 'layout' && graph) {
     try {
-      const result = await computeLayout(graph, new Set<string>(msg.expanded))
+      const result = await computeLayout(graph, new Set<string>(msg.expanded), msg.opts)
       ;(self as unknown as Worker).postMessage({ type: 'layout', reqId: msg.reqId, result })
     } catch (err) {
       ;(self as unknown as Worker).postMessage({ type: 'error', reqId: msg.reqId, error: String(err) })

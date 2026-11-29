@@ -70,6 +70,8 @@ export interface LinkLook {
   thickness: number
   /** id of the link under the mouse */
   hovered: string | null
+  /** show function parameters under function names */
+  signatures: boolean
 }
 
 /**
@@ -197,7 +199,7 @@ export function buildFlow(
   for (const box of layout.boxes) {
     const item = index.items.get(box.id)
     if (!item) continue
-    const data = nodeData(box, item, ai)
+    const data = nodeData(box, item, ai, look.signatures)
     data.state = focusOn ? (emphasis.has(box.id) ? 'highlight' : context.has(box.id) ? '' : 'dim') : ''
     data.step = view.stepId === box.id
     data.hit = view.hits.has(box.id)
@@ -224,7 +226,7 @@ export function buildFlow(
   return { nodes, edges }
 }
 
-function nodeData(box: Box, item: NonNullable<ReturnType<GraphIndex['items']['get']>>, ai: AiNotes): MapNodeData {
+function nodeData(box: Box, item: NonNullable<ReturnType<GraphIndex['items']['get']>>, ai: AiNotes, signatures: boolean): MapNodeData {
   const base = { state: '' as const, step: false, hit: false, expanded: box.expanded }
   if (item.kind === 'file') {
     const fns = item.file.functions.filter((f) => !f.isModuleCode).length
@@ -245,7 +247,7 @@ function nodeData(box: Box, item: NonNullable<ReturnType<GraphIndex['items']['ge
       ...base,
       kind: 'function',
       title: fn.name,
-      subtitle: fn.isModuleCode ? 'runs when the file loads' : fn.params,
+      subtitle: fn.isModuleCode ? 'runs when the file loads' : signatures ? fn.params : undefined,
       lines: [fn.startLine, fn.endLine],
       expandable: fn.blocks.length > 0,
       childCount: blockCount(fn.blocks),
