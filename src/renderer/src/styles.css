@@ -291,7 +291,9 @@ select.input { cursor: pointer; }
 .react-flow__node { font-size: 12px; }
 .react-flow__node.selected > .node { outline: 2px solid var(--accent-line); outline-offset: 2px; }
 /* Links are drawn above boxes so they stay visible; clicks pass through them. */
-.react-flow__edges, .react-flow__edge, .react-flow__edge-interaction { pointer-events: none !important; }
+.react-flow__edge .link-path { pointer-events: none; }
+.react-flow__edge .link-hit { pointer-events: stroke; cursor: default; }
+.react-flow__edge { cursor: default; }
 .react-flow__edge-text { font-size: 11px; font-weight: 500; }
 .react-flow__minimap { border-radius: 8px; overflow: hidden; border: 1px solid var(--border); }
 .react-flow__controls { border-radius: 8px; overflow: hidden; box-shadow: var(--shadow); }
@@ -356,8 +358,24 @@ select.input { cursor: pointer; }
 .zoom-far .react-flow__edge-text, .zoom-far .react-flow__edge-textbg { display: none; }
 
 /* ---------- Links ---------- */
-.link-dim path.react-flow__edge-path { opacity: 0.1; }
-.link-selected path.react-flow__edge-path { stroke: var(--accent-line) !important; stroke-width: 2.6 !important; }
+/* ---- Links ---- */
+.arrow-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+.arrow-plain path { fill: var(--link-call); }
+.arrow-on path { fill: var(--accent-line); }
+.link-path { stroke-linejoin: round; stroke-linecap: round; transition: opacity 0.15s, stroke 0.15s; }
+.link-import, .link-call { stroke: var(--link-call); }
+.link-logical { stroke: var(--link-ai); stroke-dasharray: 7 5; }
+.link-path.link-on, .link-path.link-hover { stroke: var(--accent-line); }
+.link-path.link-dim { opacity: 0.12; }
+.react-flow__edge:has(.link-dim) { pointer-events: none; }
+.link-tip {
+  position: absolute; z-index: 20; pointer-events: none; max-width: 420px;
+  background: var(--panel); border: 1px solid var(--border); border-radius: 8px; box-shadow: var(--shadow);
+  padding: 6px 10px; display: flex; flex-direction: column; gap: 2px;
+}
+.link-tip-kind { font-size: 11px; color: var(--muted); }
+.link-tip-ends { font-family: var(--font-mono); font-size: 12px; display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; }
+.link-tip-arrow { color: var(--accent-line); }
 
 /* ---------- Hover card ---------- */
 .hover-card {

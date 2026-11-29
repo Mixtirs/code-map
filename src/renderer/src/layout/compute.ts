@@ -16,7 +16,7 @@ export const SIZE = {
   header: 36,
   fnHeader: 48,
   fileHeader: 54,
-  colGap: 28,
+  colGap: 44,
   fnCollapsedH: 52,
   collapsedFileW: 320,
   collapsedFileH: 66
@@ -159,7 +159,7 @@ export async function computeLayout(graph: RepoGraph, expanded: Set<string>): Pr
     id: 'root',
     layoutOptions: {
       'elk.algorithm': 'layered',
-      'elk.direction': 'DOWN',
+      'elk.direction': 'RIGHT',
       'elk.spacing.nodeNode': '60',
       'elk.layered.spacing.nodeNodeBetweenLayers': '120',
       'elk.layered.considerModelOrder.strategy': 'NODES_AND_EDGES',

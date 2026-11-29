@@ -2,7 +2,10 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { ReactFlow, Background, Controls, MiniMap, useReactFlow, useViewportStore, type Edge, type Node } from '@xyflow/react'
 import type { AiNotes, RepoGraph } from '../../../shared/types'
 import type { LayoutResult } from '../layout/compute'
-import { buildFlow, type MapNodeData, type ViewState } from '../layout/flow'
+import { buildFlow, collectLinks, type LinkEdgeData, type MapNodeData, type ViewState } from '../layout/flow'
+import { routeLinks, type Pt } from '../layout/route'
+import { chainOf } from '../lib/graph'
+import { ArrowDefs, edgeTypes } from './LinkEdge'
 import type { GraphIndex } from '../lib/graph'
 import { nodeTypes, ToggleContext } from './MapNodes'
 import { HoverCard } from './HoverCard'
@@ -45,10 +48,32 @@ export function Diagram(p: Props) {
   const lastFit = useRef(-1)
   const lastFocus = useRef(-1)
 
-  const { nodes, edges } = useMemo<{ nodes: Node<MapNodeData>[]; edges: Edge[] }>(() => {
+  const [linkHover, setLinkHover] = useState<{ id: string; x: number; y: number } | null>(null)
+  const links = useMemo(
+    () => (p.placed ? collectLinks(p.graph, p.index, p.placed, p.ai, p.view.toggles) : []),
+    [p.graph, p.index, p.placed, p.ai, p.view.toggles]
+  )
+  // While a box is dragged only its own links are re-drawn, so dragging stays smooth.
+  // Everything is re-drawn properly when it is dropped.
+  const [dragId, setDragId] = useState<string | null>(null)
+  const lastRoutes = useRef(new Map<string, Pt[]>())
+  const routes = useMemo(() => {
+    if (!p.placed) return new Map<string, Pt[]>()
+    let r: Map<string, Pt[]>
+    if (dragId) {
+      const moving = new Set(p.placed.boxes.filter((b) => chainOf(p.index, b.id).includes(dragId)).map((b) => b.id))
+      const only = new Set(links.filter((l) => moving.has(l.from) || moving.has(l.to)).map((l) => l.key))
+      r = new Map(lastRoutes.current)
+      for (const [k, v] of routeLinks(p.placed.boxes, links, 'LR', only)) r.set(k, v)
+    } else r = routeLinks(p.placed.boxes, links, 'LR')
+    lastRoutes.current = r
+    return r
+  }, [p.placed, p.index, links, dragId])
+  const { nodes, edges } = useMemo<{ nodes: Node<MapNodeData>[]; edges: Edge<LinkEdgeData>[] }>(() => {
     if (!p.placed) return { nodes: [], edges: [] }
-    return buildFlow(p.graph, p.index, p.placed, p.ai, p.view, cache.current)
-  }, [p.graph, p.index, p.placed, p.ai, p.view])
+    const look = { style: 'stepped' as const, thickness: 1, hovered: linkHover?.id ?? null }
+    return buildFlow(p.index, p.placed, p.ai, p.view, links, routes, look, cache.current)
+  }, [p.index, p.placed, p.ai, p.view, links, routes, linkHover?.id])
   const dragging = useRef(false)
 
   // New repo: forget cached nodes.
@@ -105,6 +130,12 @@ export function Diagram(p: Props) {
     const y = e.clientY - rect.top
     hoverTimer.current = window.setTimeout(() => setHover({ id, x, y }), 280)
   }
+  const placeLinkTip = (id: string, e: React.MouseEvent) => {
+    if (dragging.current) return
+    const rect = wrapper.current!.getBoundingClientRect()
+    setLinkHover({ id, x: e.clientX - rect.left, y: e.clientY - rect.top })
+  }
+  const hoveredLink = linkHover ? edges.find((e) => e.id === linkHover.id)?.data : undefined
   const endHover = () => {
     if (hoverTimer.current) window.clearTimeout(hoverTimer.current)
     setHover(null)
@@ -123,15 +154,27 @@ export function Diagram(p: Props) {
           onNodeMouseEnter={(e, n) => startHover(n.id, e)}
           onNodeMouseMove={(e, n) => (hover?.id === n.id ? undefined : startHover(n.id, e))}
           onNodeMouseLeave={endHover}
-          onMoveStart={endHover}
+          onMoveStart={() => {
+            endHover()
+            setLinkHover(null)
+          }}
+          edgeTypes={edgeTypes}
+          onEdgeMouseEnter={(e, edge) => placeLinkTip(edge.id, e)}
+          onEdgeMouseMove={(e, edge) => placeLinkTip(edge.id, e)}
+          onEdgeMouseLeave={() => setLinkHover(null)}
           onNodesChange={(changes) => {
             for (const c of changes.getByType('position')) if (c.position) p.onMove(c.id, c.position)
           }}
-          onNodeDragStart={() => {
+          onNodeDragStart={(_e, n) => {
             dragging.current = true
+            setDragId(n.id)
             endHover()
+            setLinkHover(null)
           }}
-          onNodeDragStop={() => (dragging.current = false)}
+          onNodeDragStop={() => {
+            dragging.current = false
+            setDragId(null)
+          }}
           nodeDragThreshold={4}
           nodesDraggable
           nodesConnectable={false}
@@ -153,6 +196,17 @@ export function Diagram(p: Props) {
             maskColor="var(--mini-mask)"
           />
         </ReactFlow>
+        <ArrowDefs />
+        {linkHover && hoveredLink && (
+          <div className="link-tip" style={{ left: linkHover.x + 14, top: linkHover.y + 14 }}>
+            <div className="link-tip-kind">{hoveredLink.label}</div>
+            <div className="link-tip-ends">
+              <span>{hoveredLink.fromTitle}</span>
+              <span className="link-tip-arrow">→</span>
+              <span>{hoveredLink.toTitle}</span>
+            </div>
+          </div>
+        )}
         <Legend aiOn={p.ai.features.length > 0} />
         {hover && (
           <HoverCard id={hover.id} x={hover.x} y={hover.y} index={p.index} ai={p.ai} hasKey={p.hasKey} bounds={wrapper.current?.getBoundingClientRect()} />

@@ -1,7 +1,19 @@
-import { MarkerType, type Edge, type Node } from '@xyflow/react'
+import type { Edge, Node } from '@xyflow/react'
 import type { AiNotes, BlockKind, RepoGraph } from '../../../shared/types'
 import type { Box, LayoutResult } from './compute'
 import { blockCount, chainOf, titleOf, type GraphIndex } from '../lib/graph'
+import { toPath, type Pt } from './route'
+
+export interface LinkEdgeData extends Record<string, unknown> {
+  kind: 'import' | 'call' | 'logical'
+  path: string
+  width: number
+  state: '' | 'on' | 'dim' | 'hover'
+  arrow: boolean
+  label: string
+  fromTitle: string
+  toTitle: string
+}
 
 // Turns a layout (boxes) plus what the user is doing (selection, feature,
 // step) into React Flow nodes and edges. Cheap: runs on the main thread.
@@ -40,14 +52,32 @@ export interface ViewState {
 
 type MapNode = Node<MapNodeData>
 
-export function buildFlow(
-  graph: RepoGraph,
-  index: GraphIndex,
-  layout: LayoutResult,
-  ai: AiNotes,
-  view: ViewState,
-  cache: Map<string, { key: string; node: MapNode }>
-): { nodes: MapNode[]; edges: Edge[] } {
+export type LinkKind = 'import' | 'call' | 'logical'
+export interface LinkInfo {
+  key: string
+  kind: LinkKind
+  from: string
+  to: string
+  label: string
+  count: number
+  featureId?: string
+}
+
+/** Options from Settings that change how links look. */
+export interface LinkLook {
+  style: 'curved' | 'stepped' | 'straight'
+  /** multiplies every line width */
+  thickness: number
+  /** id of the link under the mouse */
+  hovered: string | null
+}
+
+/**
+ * The links to draw between boxes that are on screen. A link into a closed box
+ * is moved up to the nearest open parent, and links that land on the same two
+ * boxes are merged (with a count).
+ */
+export function collectLinks(graph: RepoGraph, index: GraphIndex, layout: LayoutResult, ai: AiNotes, toggles: LinkToggles): LinkInfo[] {
   const onScreen = new Set(layout.boxes.map((b) => b.id))
   const boxOf = new Map(layout.boxes.map((b) => [b.id, b]))
 
@@ -64,26 +94,48 @@ export function buildFlow(
     return null
   }
 
-  // ---- Edges ----
-  type E = { kind: 'import' | 'call' | 'logical'; from: string; to: string; label: string; count: number; featureId?: string }
-  const edgeMap = new Map<string, E>()
-  const addEdge = (kind: E['kind'], fromId: string, toId: string, label: string, featureId?: string) => {
+  const edgeMap = new Map<string, LinkInfo>()
+  const addEdge = (kind: LinkKind, fromId: string, toId: string, label: string, featureId?: string) => {
     const from = visibleOf(fromId)
     const to = visibleOf(toId)
     if (!from || !to || from === to) return
     const key = `${kind}|${from}|${to}|${featureId ?? ''}`
     const e = edgeMap.get(key)
     if (e) e.count++
-    else edgeMap.set(key, { kind, from, to, label, count: 1, featureId })
+    else edgeMap.set(key, { key, kind, from, to, label, count: 1, featureId })
   }
-  for (const link of graph.links) if (view.toggles[link.kind]) addEdge(link.kind, link.from, link.to, link.label)
-  if (view.toggles.logical) {
+  for (const link of graph.links) if (toggles[link.kind]) addEdge(link.kind, link.from, link.to, link.label)
+  if (toggles.logical) {
     for (const f of ai.features) {
       // Chain the feature's functions, ordered by file, so related code is tied together.
       const ids = [...f.functionIds].sort((a, b) => a.localeCompare(b))
       for (let i = 1; i < ids.length; i++) addEdge('logical', ids[i - 1], ids[i], f.name, f.id)
     }
   }
+  return [...edgeMap.values()]
+}
+
+const ARROW_BACK = 6
+
+function trimEnd(pts: Pt[], by: number): Pt[] {
+  const a = pts[pts.length - 2]
+  const b = pts[pts.length - 1]
+  const l = Math.hypot(b.x - a.x, b.y - a.y)
+  if (l <= by + 1) return pts
+  return [...pts.slice(0, -1), { x: b.x - ((b.x - a.x) / l) * by, y: b.y - ((b.y - a.y) / l) * by }]
+}
+
+export function buildFlow(
+  index: GraphIndex,
+  layout: LayoutResult,
+  ai: AiNotes,
+  view: ViewState,
+  links: LinkInfo[],
+  routes: Map<string, Pt[]>,
+  look: LinkLook,
+  cache: Map<string, { key: string; node: MapNode }>
+): { nodes: MapNode[]; edges: Edge<LinkEdgeData>[] } {
+  const onScreen = new Set(layout.boxes.map((b) => b.id))
 
   // ---- What to emphasise ----
   const emphasis = new Set<string>()
@@ -91,33 +143,52 @@ export function buildFlow(
   if (view.featureId) {
     const f = ai.features.find((x) => x.id === view.featureId)
     f?.functionIds.forEach((id) => {
-      const v = visibleOf(id)
-      if (v) emphasis.add(v)
+      const chain = chainOf(index, id)
+      for (let i = chain.length - 1; i >= 0; i--) if (onScreen.has(chain[i])) return emphasis.add(chain[i])
     })
   }
-  const focusOn = view.selected || view.featureId
-  const edges: Edge[] = []
-  for (const [key, e] of edgeMap) {
-    const touches = view.selected ? e.from === view.selected || e.to === view.selected : !!view.featureId && e.featureId === view.featureId
-    if (touches && view.selected) {
-      emphasis.add(e.from)
-      emphasis.add(e.to)
-    }
-    const color = e.kind === 'import' ? 'var(--link-import)' : e.kind === 'call' ? 'var(--link-call)' : 'var(--link-ai)'
-    const showLabel = touches || (e.kind === 'logical' && !focusOn && view.toggles.logical && edgeMap.size < 60)
-    const label =
-      e.kind === 'logical' ? `AI-guessed · ${e.label}` : e.count > 1 ? `${e.label} ×${e.count}` : e.label
+  const focusOn = !!(view.selected || view.featureId)
+  const touchesOf = (e: LinkInfo) =>
+    view.selected ? e.from === view.selected || e.to === view.selected : !!view.featureId && e.featureId === view.featureId
+  if (view.selected) for (const e of links) if (touchesOf(e)) emphasis.add(e.from).add(e.to)
+  // Boxes that hold an emphasised box stay readable too.
+  const context = new Set<string>()
+  for (const id of emphasis) for (const c of chainOf(index, id)) if (!emphasis.has(c)) context.add(c)
+
+  // ---- Edges ----
+  const edges: Edge<LinkEdgeData>[] = []
+  const radius = look.style === 'curved' ? 28 : 6
+  for (const e of links) {
+    const pts = routes.get(e.key)
+    if (!pts) continue
+    const touches = touchesOf(e)
+    const hovered = look.hovered === e.key
+    const state: LinkEdgeData['state'] = hovered ? 'hover' : focusOn ? (touches ? 'on' : 'dim') : ''
+    const base = e.kind === 'import' ? 2.4 : e.kind === 'call' ? 1.3 : 1.6
+    const width = base * look.thickness * (state === 'on' || state === 'hover' ? 1.8 : 1)
+    const line = look.style === 'straight' ? [pts[0], pts[pts.length - 1]] : pts
+    // The arrowhead covers the last few pixels, so the line stops under it.
+    const path = toPath(e.kind === 'logical' ? line : trimEnd(line, ARROW_BACK), radius)
+    const fromItem = index.items.get(e.from)
+    const toItem = index.items.get(e.to)
     edges.push({
-      id: key,
+      id: e.key,
       source: e.from,
       target: e.to,
-      type: 'default',
-      zIndex: touches ? 2000 : 1000,
-      animated: touches && e.kind !== 'logical',
-      label: showLabel ? label : undefined,
-      className: `link link-${e.kind}${focusOn ? (touches ? ' link-selected' : ' link-dim') : ''}`,
-      style: { stroke: color, strokeWidth: e.kind === 'import' ? 2.6 : e.kind === 'call' ? 1.2 : 1.6, strokeDasharray: e.kind === 'logical' ? '7 5' : undefined },
-      markerEnd: e.kind === 'logical' ? undefined : { type: MarkerType.ArrowClosed, color, width: 16, height: 16 }
+      type: 'route',
+      zIndex: state === 'on' || state === 'hover' ? 2000 : 1000,
+      selectable: false,
+      focusable: false,
+      data: {
+        kind: e.kind,
+        path,
+        width,
+        state,
+        arrow: e.kind !== 'logical',
+        label: e.kind === 'logical' ? `AI-guessed · ${e.label}` : e.kind === 'import' ? `Imports ${e.label}` : `Calls ${e.label}${e.count > 1 ? ` ×${e.count}` : ''}`,
+        fromTitle: fromItem ? titleOf(fromItem, ai) : e.from,
+        toTitle: toItem ? titleOf(toItem, ai) : e.to
+      }
     })
   }
 
@@ -127,7 +198,7 @@ export function buildFlow(
     const item = index.items.get(box.id)
     if (!item) continue
     const data = nodeData(box, item, ai)
-    data.state = focusOn ? (emphasis.has(box.id) ? 'highlight' : 'dim') : ''
+    data.state = focusOn ? (emphasis.has(box.id) ? 'highlight' : context.has(box.id) ? '' : 'dim') : ''
     data.step = view.stepId === box.id
     data.hit = view.hits.has(box.id)
     const key = JSON.stringify([box.x, box.y, box.w, box.h, data])
