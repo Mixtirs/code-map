@@ -5,6 +5,7 @@ import { mapRepo, mapSources } from './pipeline'
 import { readPythonFolder, folderRepoInfo } from './repo/local'
 import { getApiKey, getSettings, saveSettings } from './settings'
 import { AiRunner } from './ai'
+import { Session } from './session'
 import type { LoadResult, RepoGraph } from '../shared/types'
 
 // Where the Tree-sitter .wasm files live: the repo's resources/ folder while
@@ -12,8 +13,7 @@ import type { LoadResult, RepoGraph } from '../shared/types'
 const wasmDir = app.isPackaged ? join(process.resourcesPath, 'wasm') : join(__dirname, '../../resources')
 
 // The repo on screen now, kept for the code viewer and the AI pass.
-let current: { graph: RepoGraph; sources: Map<string, string> } | null = null
-let ai: AiRunner | null = null
+const session = new Session<{ graph: RepoGraph; sources: Map<string, string> }, AiRunner>()
 
 function createWindow() {
   const win = new BrowserWindow({
@@ -56,21 +56,17 @@ const fetchRepo = async (u: string): Promise<Response> => {
   }
 }
 
-function startNew() {
-  ai?.cancel()
-  ai = null
-}
-
 ipcMain.handle('repo:load', async (event, url: string): Promise<LoadResult> => {
-  startNew()
+  const gen = session.begin()
   try {
-    current = await mapRepo({
+    const result = await mapRepo({
       url,
       fetchFn: fetchRepo,
       wasmDir,
       onProgress: (p) => event.sender.send('repo:progress', p)
     })
-    return { ok: true, graph: current.graph }
+    session.finish(gen, result)
+    return { ok: true, graph: result.graph }
   } catch (e) {
     return { ok: false, error: (e as Error).message }
   }
@@ -84,11 +80,11 @@ ipcMain.handle('repo:openFolder', async (event): Promise<LoadResult | null> => {
     : await dialog.showOpenDialog(win!, { title: 'Choose a folder with Python code', properties: ['openDirectory'] })
   if (picked.canceled || !picked.filePaths[0]) return null
   const root = picked.filePaths[0]
-  startNew()
+  const gen = session.begin()
   try {
     event.sender.send('repo:progress', { stage: 'unzip', message: 'Finding Python files…' })
     const { files, skipped, warnings } = await readPythonFolder(root)
-    current = await mapSources({
+    const result = await mapSources({
       repo: folderRepoInfo(root),
       files,
       skipped,
@@ -96,13 +92,14 @@ ipcMain.handle('repo:openFolder', async (event): Promise<LoadResult | null> => {
       wasmDir,
       onProgress: (p) => event.sender.send('repo:progress', p)
     })
-    return { ok: true, graph: current.graph }
+    session.finish(gen, result)
+    return { ok: true, graph: result.graph }
   } catch (e) {
     return { ok: false, error: (e as Error).message }
   }
 })
 
-ipcMain.handle('repo:source', (_e, fileId: string) => current?.sources.get(fileId) ?? null)
+ipcMain.handle('repo:source', (_e, fileId: string) => session.current?.sources.get(fileId) ?? null)
 
 ipcMain.handle('settings:get', () => getSettings())
 ipcMain.handle('settings:save', (_e, update) => {
@@ -112,28 +109,27 @@ ipcMain.handle('settings:save', (_e, update) => {
 })
 
 ipcMain.handle('ai:run', async (event) => {
-  if (!current) return
+  if (!session.current) return
   const key = getApiKey() ?? (process.env['CODEMAP_FAKE_AI'] ? 'fake' : null)
   const send = (ch: string, v: unknown) => !event.sender.isDestroyed() && event.sender.send(ch, v)
   if (!key) {
     send('ai:status', { state: 'error', message: 'Add your Claude API key in Settings first.', filesDone: 0, filesTotal: 0 })
     return
   }
-  ai?.cancel()
   const settings = getSettings()
   const runner = new AiRunner(key, settings.model, settings.noteLength, join(app.getPath('userData'), 'ai-cache'))
-  ai = runner
-  const target = current
+  session.startRunner(runner)
+  const target = session.current
   await runner.run(
     target.graph,
     target.sources,
-    (notes) => ai === runner && send('ai:notes', notes),
-    (s) => ai === runner && send('ai:status', s)
+    (notes) => session.owns(runner) && send('ai:notes', notes),
+    (s) => session.owns(runner) && send('ai:status', s)
   )
 })
 
 ipcMain.handle('ai:cancel', () => {
-  ai?.cancel()
+  session.cancelRunner()
 })
 
 app.whenReady().then(() => {
