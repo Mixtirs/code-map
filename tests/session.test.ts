@@ -59,4 +59,12 @@ describe('Session (current behaviour)', () => {
     expect(s.owns(a)).toBe(false)
     expect(s.owns(b)).toBe(true)
   })
+
+  it('a runner cancelled directly (ai:cancel) still owns the session', () => {
+    const s = new Session<string, FakeRunner>()
+    const r = s.startRunner(new FakeRunner())
+    s.runner?.cancel()
+    expect(r.cancelled).toBe(1)
+    expect(s.owns(r)).toBe(true)
+  })
 })

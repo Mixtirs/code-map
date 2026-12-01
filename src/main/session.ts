@@ -15,6 +15,7 @@ export class Session<R, Run extends Runner> {
     return ++this.generation
   }
 
+  // gen is unused until Task 9.
   finish(_gen: number, result: R): void {
     this.current = result
   }

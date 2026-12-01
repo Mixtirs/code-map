@@ -129,7 +129,7 @@ ipcMain.handle('ai:run', async (event) => {
 })
 
 ipcMain.handle('ai:cancel', () => {
-  session.cancelRunner()
+  session.runner?.cancel()
 })
 
 app.whenReady().then(() => {
