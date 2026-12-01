@@ -321,15 +321,27 @@ It returns all empty when `packaged` is true. `AiRunner` takes `fakeAi: boolean`
 - [ ] **Step 4: Run** `npm test && npm run typecheck`. Expected: PASS. Then check by hand: dropping a `.py` file on the window does nothing.
 - [ ] **Step 5: Commit** `fix(main): block navigation and permission requests (M-6)`
 
-### Task 17: Say when the key isn't encrypted (M-7)
+### Task 17: Never store the API key as plain text (M-7) — runs right after Task 12, before Task 13
 
-**Files:** Modify `src/shared/types.ts` (`Settings.keyEncrypted: boolean`), `settings.ts:45-56`, `SettingsDialog.tsx:644`. Test: `tests/settings.test.ts`
+Nawaf's request (1 Dec): fix it with Electron `safeStorage`, ahead of the other Medium issues. Don't start before checkpoint 3 is approved.
 
-- [ ] **Step 1: Failing tests:** `keyEncrypted` is `true` with `apiKeyEnc`, and `false` with `apiKeyPlain` or no key.
-- [ ] **Step 2: Run.** Expected: FAIL.
-- [ ] **Step 3: Implement.** When `hasApiKey && !keyFromEnv && !keyEncrypted`, the dialog shows `This computer has no keychain, so the key is saved as plain text in Foothold's settings file.` instead of "Stored encrypted".
+**Files:** Modify `src/main/settings.ts`, `src/shared/types.ts` (`Settings.keyStorage`), `SettingsDialog.tsx:629, 644`. Test: `tests/settings.test.ts` (the electron mock gains `getSelectedStorageBackend`, default `'gnome_libsecret'`).
+
+**Interfaces:**
+- `canEncrypt(): boolean` in `settings.ts` = `safeStorage.isEncryptionAvailable() && !(process.platform === 'linux' && safeStorage.getSelectedStorageBackend() === 'basic_text')` (`basic_text` is Chromium's fixed-password fallback, not real encryption).
+- `Settings.keyStorage: 'encrypted' | 'session' | 'env' | 'none'` (replaces nothing; `hasApiKey`/`keyFromEnv` stay).
+- When `canEncrypt()` is false, a saved key lives only in a module-level variable for this run (`'session'`); nothing is written to disk.
+
+- [ ] **Step 1: Failing tests** (changes the Task 5 pin `plain-text key when encryption is unavailable`):
+  - `never writes apiKeyPlain` → encryption off, `saveSettings({ apiKey: 'sk-ant-x' })`: file has no `apiKeyPlain` and no `apiKeyEnc`; `getApiKey() === 'sk-ant-x'`; `keyStorage === 'session'`
+  - `basic_text backend counts as no encryption` → available but backend `basic_text` on linux (stub `process.platform`): same as above
+  - `old plain-text key is encrypted on first read` → file has `apiKeyPlain`, encryption on: after `getApiKey()` the file has `apiKeyEnc` and no `apiKeyPlain`
+  - `old plain-text key without encryption is moved to memory` → file has `apiKeyPlain`, encryption off: `getApiKey()` returns it, the file no longer has `apiKeyPlain`, `keyStorage === 'session'`
+  - `keyStorage` is `'encrypted'` with `apiKeyEnc`, `'env'` with only `ANTHROPIC_API_KEY`, `'none'` with nothing
+- [ ] **Step 2: Run** `npx vitest run tests/settings.test.ts`. Expected: the new tests FAIL.
+- [ ] **Step 3: Implement.** In the dialog, when `keyStorage === 'session'`, show `This computer has no secure keychain, so Foothold keeps your key only until you close the app. Set ANTHROPIC_API_KEY to avoid pasting it each time.` instead of "Stored encrypted on this computer only".
 - [ ] **Step 4: Run** `npm test && npm run typecheck`. Expected: PASS.
-- [ ] **Step 5: Commit** `fix(settings): tell the user when the key is stored unencrypted (M-7)`
+- [ ] **Step 5: Commit** `fix(settings): never store the API key as plain text (M-7)`
 
 ### Task 18: Document inner and conditional functions (M-8)
 
@@ -385,6 +397,7 @@ with no bug behind them, so they wait until a feature needs them.
 
 ## Self-review notes
 
+- Execution order (Nawaf, 1 Dec): 1-12, then 17, then 13-16, 18-31.
 - Every High and Medium issue has its own task (9-19), and every Low issue has one (20-31). Dead code and tech debt are in Phase C.
 - Every Phase A pin that a later fix changes is named in that fix's Step 1: tasks 10, 11, 12, 14, 20, 21 and 22.
 - `Session` methods used in Task 9 (`begin`, `finish`, `startRunner`, `cancelRunner`, `owns`, `isLive`) are all defined in Task 8 or Task 9.
