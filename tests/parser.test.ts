@@ -42,6 +42,33 @@ describe('GitHub URLs', () => {
     expect(parseGitHubUrl('psf/requests/tree/v2.0')).toMatchObject({ ref: 'v2.0' })
     expect(() => parseGitHubUrl('hello')).toThrow()
   })
+
+  it('accepts www and git+ prefixes', () => {
+    expect(parseGitHubUrl('www.github.com/o/r')).toMatchObject({ owner: 'o', name: 'r', ref: 'HEAD' })
+    expect(parseGitHubUrl('git+https://github.com/o/r.git')).toMatchObject({ owner: 'o', name: 'r' })
+  })
+
+  it('strips query strings and fragments', () => {
+    expect(parseGitHubUrl('https://github.com/o/r?tab=x')).toMatchObject({ owner: 'o', name: 'r', ref: 'HEAD' })
+    expect(parseGitHubUrl('https://github.com/o/r#readme')).toMatchObject({ owner: 'o', name: 'r', ref: 'HEAD' })
+  })
+
+  it('keeps slashes in branch names', () => {
+    expect(parseGitHubUrl('o/r/tree/feat/x')).toMatchObject({ ref: 'feat/x' })
+  })
+
+  it('today treats a tree sub-folder as part of the ref (pins M-3)', () => {
+    expect(parseGitHubUrl('o/r/tree/main/src/pkg')).toMatchObject({ ref: 'main/src/pkg' })
+  })
+
+  it('today ignores blob links and uses HEAD', () => {
+    expect(parseGitHubUrl('o/r/blob/main/a.py')).toMatchObject({ ref: 'HEAD' })
+  })
+
+  it('rejects empty input and illegal characters', () => {
+    expect(() => parseGitHubUrl('')).toThrow('Paste a GitHub repo URL first.')
+    expect(() => parseGitHubUrl('o$/r')).toThrow(/characters GitHub does not allow/)
+  })
 })
 
 describe('sample to-do app', async () => {
