@@ -65,7 +65,7 @@ ipcMain.handle('repo:load', async (event, url: string): Promise<LoadResult> => {
       wasmDir,
       onProgress: (p) => event.sender.send('repo:progress', p)
     })
-    session.finish(gen, result)
+    if (!session.finish(gen, result)) return { ok: false, error: 'A newer load replaced this one.' }
     return { ok: true, graph: result.graph }
   } catch (e) {
     return { ok: false, error: (e as Error).message }
@@ -92,7 +92,7 @@ ipcMain.handle('repo:openFolder', async (event): Promise<LoadResult | null> => {
       wasmDir,
       onProgress: (p) => event.sender.send('repo:progress', p)
     })
-    session.finish(gen, result)
+    if (!session.finish(gen, result)) return { ok: false, error: 'A newer load replaced this one.' }
     return { ok: true, graph: result.graph }
   } catch (e) {
     return { ok: false, error: (e as Error).message }
@@ -123,8 +123,8 @@ ipcMain.handle('ai:run', async (event) => {
   await runner.run(
     target.graph,
     target.sources,
-    (notes) => session.owns(runner) && send('ai:notes', notes),
-    (s) => session.owns(runner) && send('ai:status', s)
+    (notes) => session.isLive(runner) && send('ai:notes', notes),
+    (s) => session.isLive(runner) && send('ai:status', s)
   )
 })
 

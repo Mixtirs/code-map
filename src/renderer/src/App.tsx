@@ -15,6 +15,8 @@ import { SettingsDialog } from './components/SettingsDialog'
 import { EmptyState, FirstMapTip } from './components/FirstRun'
 
 const EMPTY_AI: AiNotes = { blocks: {}, functions: {}, features: [] }
+// Main sends this when a newer load took over; the newer load owns the screen.
+const REPLACED = 'A newer load replaced this one.'
 
 // Small per-computer preferences (panel width, tips seen). Safe if storage is blocked.
 const store = {
@@ -200,6 +202,7 @@ export default function App() {
     setError(null)
     setProgress({ stage: 'download', message: 'Starting…' })
     const res = await window.api.loadRepo(u)
+    if (!res.ok && res.error === REPLACED) return
     setLoading(false)
     if (!res.ok) return setError(res.error)
     showGraph(res.graph)
@@ -210,6 +213,7 @@ export default function App() {
     setLoading(true)
     setProgress({ stage: 'unzip', message: 'Choose a folder…' })
     const res = await window.api.openFolder()
+    if (res && !res.ok && res.error === REPLACED) return
     setLoading(false)
     if (!res) return
     if (!res.ok) return setError(res.error)
@@ -397,7 +401,7 @@ export default function App() {
             )}
           </ReactFlowProvider>
         ) : (
-          <EmptyState onExample={load} onFolder={openFolder} />
+          <EmptyState onExample={load} onFolder={openFolder} loading={loading} />
         )}
       </main>
       {settingsOpen && settings && <SettingsDialog settings={settings} onChange={updateSettings} onClose={() => setSettingsOpen(false)} />}

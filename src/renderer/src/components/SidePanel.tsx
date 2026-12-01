@@ -281,7 +281,7 @@ export function SidePanel(p: Props) {
                 </div>
               ) : (
                 <>
-                  <button id="explain" className="btn btn-accent" onClick={p.onRunAi}>
+                  <button id="explain" className="btn btn-accent" onClick={p.onRunAi} disabled={p.loading}>
                     {hasAi ? 'Explain again' : 'Explain with Claude'}
                   </button>
                   {p.aiStatus && p.aiStatus.state !== 'idle' && (

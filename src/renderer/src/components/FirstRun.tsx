@@ -2,7 +2,15 @@ import { FolderOpen, MousePointerClick } from 'lucide-react'
 import { AppIcon } from './Brand'
 
 /** What a beginner sees before any repo is open. */
-export function EmptyState({ onExample, onFolder }: { onExample: (url: string) => void; onFolder: () => void }) {
+export function EmptyState({
+  onExample,
+  onFolder,
+  loading
+}: {
+  onExample: (url: string) => void
+  onFolder: () => void
+  loading: boolean
+}) {
   return (
     <div className="empty">
       <AppIcon className="empty-mark" />
@@ -14,10 +22,10 @@ export function EmptyState({ onExample, onFolder }: { onExample: (url: string) =
         <li>Optional: add a Claude API key in Settings for plain-English notes on every box.</li>
       </ol>
       <div className="empty-actions">
-        <button className="btn btn-primary" onClick={() => onExample('https://github.com/pallets/itsdangerous')}>
+        <button className="btn btn-primary" onClick={() => onExample('https://github.com/pallets/itsdangerous')} disabled={loading}>
           Try an example repo
         </button>
-        <button className="btn" onClick={onFolder}>
+        <button className="btn" onClick={onFolder} disabled={loading}>
           <FolderOpen size={15} /> Open a folder
         </button>
       </div>

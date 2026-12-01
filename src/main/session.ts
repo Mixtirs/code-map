@@ -9,15 +9,19 @@ export class Session<R, Run extends Runner> {
   runner: Run | null = null
   private generation = 0
 
-  // Start a new load: stop any AI run and hand back this load's generation.
+  // Start a new load and hand back its generation. The AI run keeps going
+  // until the load succeeds, so a failed load leaves it alone.
   begin(): number {
-    this.cancelRunner()
     return ++this.generation
   }
 
-  // gen is unused until Task 9.
-  finish(_gen: number, result: R): void {
+  // Only the newest load may replace the repo. Returns false (and changes
+  // nothing) when a newer load has started since gen.
+  finish(gen: number, result: R): boolean {
+    if (gen !== this.generation) return false
+    this.cancelRunner()
     this.current = result
+    return true
   }
 
   startRunner(run: Run): Run {
@@ -33,5 +37,10 @@ export class Session<R, Run extends Runner> {
 
   owns(run: Run): boolean {
     return run === this.runner
+  }
+
+  // Whether this run's notes and status may still reach the screen.
+  isLive(run: Run): boolean {
+    return this.owns(run)
   }
 }
