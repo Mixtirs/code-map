@@ -2,7 +2,7 @@ import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest'
 import { mkdtempSync, readFileSync, rmSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
-import type { AiNotes, AiStatus, RepoGraph } from '../src/shared/types'
+import { STOPPED, type AiNotes, type AiStatus, type RepoGraph } from '../src/shared/types'
 import { mapFiles } from './helpers'
 
 const parse = vi.hoisted(() => vi.fn())
@@ -216,5 +216,36 @@ describe('AiRunner', () => {
     expect(statuses[statuses.length - 1]).toMatchObject({ state: 'idle', message: 'Stopped.' })
     expect(statuses.some((s) => s.state === 'done' || s.state === 'error')).toBe(false)
     expect(emitted.some((n) => n.features)).toBe(false)
+  })
+
+  it('cancel after the run ended sends nothing', async () => {
+    parse.mockRejectedValue(new Error('boom'))
+    const r = runner()
+    const { statuses, last } = await runIt(r)
+    expect(last).toMatchObject({ state: 'error', message: 'boom' })
+    const count = statuses.length
+    r.cancel()
+    expect(statuses).toHaveLength(count)
+  })
+
+  it('stop after a file error still ends Stopped', async () => {
+    let calls = 0
+    parse.mockImplementation((_req: unknown, opts: { signal: AbortSignal }) => {
+      calls++
+      if (calls === 1) return Promise.reject(new Error('boom'))
+      return new Promise((_resolve, reject) =>
+        opts.signal.addEventListener('abort', () =>
+          reject(new (Anthropic.APIUserAbortError as unknown as new (m: string) => Error)('aborted'))
+        )
+      )
+    })
+    const r = runner()
+    const statuses: AiStatus[] = []
+    const running = r.run(graph, sources, () => {}, (s) => statuses.push(s))
+    await vi.waitFor(() => expect(statuses.some((s) => s.message.startsWith('Explained 1 of'))).toBe(true))
+    r.cancel()
+    await running
+    expect(statuses[statuses.length - 1]).toMatchObject({ state: 'idle', message: STOPPED })
+    expect(statuses.filter((s) => s.message === STOPPED)).toHaveLength(1)
   })
 })

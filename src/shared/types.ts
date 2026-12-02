@@ -127,6 +127,10 @@ export interface AiStatus {
   filesTotal: number
 }
 
+// Claude status lines shown while Stop winds a run down, and once it has.
+export const STOPPING = 'Stopping…'
+export const STOPPED = 'Stopped.'
+
 export const AI_MODELS = [
   { id: 'claude-opus-5-5', label: 'Claude Opus 5.5 (best)' },
   { id: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5 (faster)' },

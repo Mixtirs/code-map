@@ -4,7 +4,7 @@ import { z } from 'zod'
 import { createHash } from 'crypto'
 import { mkdirSync, readFileSync, writeFileSync } from 'fs'
 import { join } from 'path'
-import type { AiFeature, AiNotes, AiStatus, Block, FileNode, RepoGraph } from '../shared/types'
+import { STOPPED, STOPPING, type AiFeature, type AiNotes, type AiStatus, type Block, type FileNode, type RepoGraph } from '../shared/types'
 
 // Phase 2 + 3 AI pass:
 //   1. one request per file: a short name + plain-English purpose for every block,
@@ -106,7 +106,7 @@ export class AiRunner {
       status({ state, message, filesDone: done, filesTotal: files.length })
 
     report('running', `Reading ${files.length} files with ${this.model}…`)
-    this.onStopping = () => report('running', 'Stopping…')
+    this.onStopping = () => report('running', STOPPING)
 
     // A few files at a time: fast, without hitting rate limits.
     const queue = [...files]
@@ -134,10 +134,12 @@ export class AiRunner {
 
     if (this.cancelled) {
       this.onStopping = null
-      report(failed ? 'error' : 'idle', failed ? lastError : 'Stopped.')
+      if (this.stopped() || !failed) report('idle', STOPPED)
+      else report('error', lastError)
       return
     }
     if (Object.keys(all.functions).length === 0) {
+      this.onStopping = null
       report('error', lastError || 'Claude returned no notes.')
       return
     }
@@ -154,7 +156,7 @@ export class AiRunner {
     }
     this.onStopping = null
     if (this.stopped()) {
-      report('idle', 'Stopped.')
+      report('idle', STOPPED)
       return
     }
     report(

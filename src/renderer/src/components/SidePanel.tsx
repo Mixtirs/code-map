@@ -14,7 +14,7 @@ import {
   TriangleAlert,
   RotateCcw
 } from 'lucide-react'
-import type { AiNotes, AiStatus, Progress, RepoGraph, Settings } from '../../../shared/types'
+import { STOPPING, type AiNotes, type AiStatus, type Progress, type RepoGraph, type Settings } from '../../../shared/types'
 import type { LinkToggles } from '../layout/flow'
 import type { SearchHit } from '../lib/search'
 import type { Step } from '../lib/steps'
@@ -275,7 +275,7 @@ export function SidePanel(p: Props) {
                   </div>
                   <div className="row-between">
                     <span className="muted small">{p.aiStatus!.message}</span>
-                    <button className="link-btn" onClick={p.onCancelAi} disabled={p.aiStatus!.message === 'Stopping…'}>
+                    <button className="link-btn" onClick={p.onCancelAi} disabled={p.aiStatus!.message === STOPPING}>
                       Stop
                     </button>
                   </div>

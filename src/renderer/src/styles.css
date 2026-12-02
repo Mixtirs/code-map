@@ -178,6 +178,7 @@ select.input { cursor: pointer; }
 .icon-btn:hover { background: var(--panel-2); color: var(--text); }
 .link-btn { background: none; border: none; color: var(--text); text-decoration: underline; text-decoration-color: var(--accent-line); text-underline-offset: 2px; cursor: pointer; padding: 0; font-size: 12px; text-align: left; }
 .link-btn:hover { text-decoration-thickness: 2px; }
+.link-btn:disabled { color: var(--muted); opacity: 0.5; cursor: default; text-decoration: none; }
 
 .segmented { display: flex; background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; padding: 2px; gap: 2px; }
 .segmented button {
