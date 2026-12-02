@@ -48,15 +48,19 @@ describe('extractPythonFiles', () => {
     expect(r.warnings).toEqual([])
   })
 
-  it('a damaged entry fails the whole zip today', () => {
+  it('a damaged entry is skipped with a note', () => {
     const zip = new AdmZip()
     zip.addFile('r-main/a.py', Buffer.from('print("hello world")\n'))
+    zip.addFile('r-main/b.py', Buffer.from('print("fine")\n'))
     zip.getEntry('r-main/a.py')!.header.method = 0 // stored, so the data is raw
     const buf = zip.toBuffer()
     const at = buf.indexOf('hello world')
     expect(at).toBeGreaterThan(0)
     buf[at] ^= 0xff
-    expect(() => extractPythonFiles(buf)).toThrow(/CRC32/)
+    const r = extractPythonFiles(buf)
+    expect(r.files.map((f) => f.path)).toEqual(['b.py'])
+    expect(r.skipped).toBe(1)
+    expect(r.warnings).toContain('Could not read a.py from the zip.')
   })
 })
 

@@ -148,8 +148,17 @@ export function extractPythonFiles(zip: Buffer): { files: SourceFile[]; skipped:
       skipped++
       continue
     }
+    const path = parts.join('/')
+    let text: string
+    try {
+      text = entry.getData().toString('utf8')
+    } catch {
+      skipped++
+      warnings.push(`Could not read ${path} from the zip.`)
+      continue
+    }
     totalBytes += size
-    files.push({ path: parts.join('/'), text: entry.getData().toString('utf8') })
+    files.push({ path, text })
   }
   if (files.length >= LIMITS.maxPyFiles) warnings.push(`Only the first ${LIMITS.maxPyFiles} Python files were mapped.`)
   return { files, skipped, warnings }
