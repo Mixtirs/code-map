@@ -11,10 +11,18 @@ export class LayoutClient {
   private pending = new Map<number, (r: LayoutResult) => void>()
   private graph: RepoGraph | null = null
 
-  constructor() {
+  /** Set once the worker could not start or crashed: lay out on the main thread from then on. */
+  private noWorker = false
+
+  // The worker starts on first use, not in the constructor, and dispose() only
+  // stops it. Under React StrictMode (npm run dev) App is mounted, unmounted
+  // (calling dispose) and mounted again with this same client, so the client
+  // must start a fresh worker afterwards instead of posting to a dead one.
+  private ensureWorker(): Worker | null {
+    if (this.worker || this.noWorker) return this.worker
     try {
-      this.worker = new Worker(new URL('./layout.worker.ts', import.meta.url), { type: 'module' })
-      this.worker.onmessage = (e) => {
+      const worker = new Worker(new URL('./layout.worker.ts', import.meta.url), { type: 'module' })
+      worker.onmessage = (e) => {
         const cb = this.pending.get(e.data.reqId)
         this.pending.delete(e.data.reqId)
         if (!cb) return
@@ -24,18 +32,23 @@ export class LayoutClient {
           this.fallback(cb)
         }
       }
-      this.worker.onerror = (e) => {
+      worker.onerror = (e) => {
         // Worker could not start or crashed: finish on the main thread from now on.
         console.error('Layout worker error:', e.message)
         this.worker = null
+        this.noWorker = true
         for (const [id, cb] of this.pending) {
           this.pending.delete(id)
           this.fallback(cb)
         }
       }
+      this.worker = worker
+      if (this.graph) worker.postMessage({ type: 'graph', graph: this.graph })
     } catch {
       this.worker = null
+      this.noWorker = true
     }
+    return this.worker
   }
 
   private lastExpanded = new Set<string>()
@@ -47,7 +60,8 @@ export class LayoutClient {
 
   setGraph(graph: RepoGraph) {
     this.graph = graph
-    this.worker?.postMessage({ type: 'graph', graph })
+    if (this.worker) this.worker.postMessage({ type: 'graph', graph })
+    else this.ensureWorker() // sends the graph as it starts
   }
 
   /** Resolves with the layout, or null if a newer request replaced this one. */
@@ -55,7 +69,7 @@ export class LayoutClient {
     const id = ++this.reqId
     this.lastExpanded = expanded
     this.lastOpts = opts
-    if (!this.worker) return computeLayout(this.graph!, expanded, opts).then((r) => (id === this.reqId ? r : null))
+    if (!this.ensureWorker()) return computeLayout(this.graph!, expanded, opts).then((r) => (id === this.reqId ? r : null))
     return new Promise((resolve) => {
       for (const [old, cb] of this.pending) {
         this.pending.delete(old)
@@ -68,5 +82,11 @@ export class LayoutClient {
 
   dispose() {
     this.worker?.terminate()
+    this.worker = null
+    // Nothing will answer these now: tell their callers they were replaced.
+    for (const [id, cb] of this.pending) {
+      this.pending.delete(id)
+      ;(cb as unknown as (r: LayoutResult | null) => void)(null)
+    }
   }
 }
