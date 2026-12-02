@@ -258,21 +258,26 @@ The IPC races can't be tested inside `index.ts`. This task adds the session modu
 - [ ] **Step 4: Run** `npx vitest run tests/repo-github.test.ts`. Expected: PASS.
 - [ ] **Step 5: Commit** `fix(repo): skip an unreadable zip entry instead of failing the repo (H-4)`
 
-### Task 12: Stop really stops (M-1)
+### Task 12: Stop really stops, and says so (M-1)
 
-**Files:** Modify: `src/main/ai.ts` (`AiRunner`: `cancel`, `fileNotes`, `features`, `run`). Test: `tests/ai.test.ts`
+Nawaf's addition (2 Dec): while it winds down show "Stopping…", then "Stopped." that disappears after a couple of seconds. (Today the final "Stopped." is sent but `SidePanel.tsx:287` hides every idle message.)
 
-**Interfaces:** `AiRunner` keeps an `AbortController`. `cancel()` aborts it and emits
-`{ state: 'idle', message: 'Stopped.' }` once. Every `parse` call gets `{ signal }` as its second argument.
+**Files:** Modify: `src/main/ai.ts` (`AiRunner`: `cancel`, `fileNotes`, `features`, `run`), `src/renderer/src/components/SidePanel.tsx:267-292`, `src/renderer/src/App.tsx` (aiStatus effect). Create: `src/renderer/src/lib/aiStatus.ts`. Test: `tests/ai.test.ts`, `tests/ai-status.test.ts`
 
-- [ ] **Step 1: Change the Task 6 pin**, and add:
+**Interfaces:**
+- `AiRunner` keeps an `AbortController`. Every `parse` call gets `{ signal }` as its second argument. `cancel()` aborts it and emits `{ state: 'running', message: 'Stopping…' }` once; when the workers have settled, `run` emits `{ state: 'idle', message: 'Stopped.' }` once.
+- `src/renderer/src/lib/aiStatus.ts`: `export const STOPPED_HIDE_MS = 2500`; `export function showStatusText(s: AiStatus | null): boolean` (true for `error`, `done`, and `idle` with message `Stopped.`); `export function autoHideAfter(s: AiStatus | null): number | null` (`STOPPED_HIDE_MS` for idle `Stopped.`, else `null`).
+- SidePanel uses `showStatusText` instead of `state !== 'idle'`; while `message === 'Stopping…'` the Stop link is disabled. App clears `aiStatus` after `autoHideAfter(...)` ms with a timer that is reset on every new status.
+
+- [ ] **Step 1: Change the Task 6 pin** (and key the fake SDK's feature calls on the `system` text, not `max_tokens`), and add:
   - `cancel aborts in-flight requests` → the pending `parse` sees `signal.aborted === true`, and its result is not emitted
-  - `cancel sends Stopped at once` → the status after `cancel()` is `idle` / `Stopped.` before the pending promise settles
+  - `cancel says Stopping at once, then Stopped` → status right after `cancel()` is `running` / `Stopping…`; the last status is `idle` / `Stopped.`; `Stopped.` is sent exactly once
   - `stop during features ends Stopped, not done`
-- [ ] **Step 2: Run** `npx vitest run tests/ai.test.ts`. Expected: FAIL.
+  - `tests/ai-status.test.ts`: `showStatusText` true for idle `Stopped.`, error, done; false for null and plain idle; `autoHideAfter` is `2500` only for idle `Stopped.`
+- [ ] **Step 2: Run** `npx vitest run tests/ai.test.ts tests/ai-status.test.ts`. Expected: FAIL.
 - [ ] **Step 3: Implement.** Treat an abort error as "stopped" in `run`'s catch, not as a failure.
-- [ ] **Step 4: Run** `npm test`. Expected: PASS.
-- [ ] **Step 5: Commit** `fix(ai): Stop aborts requests in flight (M-1)`
+- [ ] **Step 4: Run** `npm test && npm run typecheck`. Expected: PASS. Manual: Stop at 2/11 shows "Stopping…", then "Stopped." within a second or two, which disappears after about 2.5 s; Explain is back.
+- [ ] **Step 5: Commit** `fix(ai): Stop aborts requests in flight and shows Stopping/Stopped (M-1)`
 
 ### Task 13: Unreadable local files and huge folders (M-2)
 
