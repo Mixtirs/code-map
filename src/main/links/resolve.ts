@@ -1,5 +1,6 @@
 import type { Block, Link } from '../../shared/types'
 import type { ParsedFile } from '../parser/python'
+import { STDLIB_TOP } from './stdlib'
 
 // Turns imports and calls into "hard" links between things in this repo.
 // Calls to outside code (print, requests.get, os.path.join...) get no link.
@@ -24,6 +25,8 @@ export function resolveLinks(files: ParsedFile[]): { links: Link[]; unresolvedIm
     if (!name) return null
     const exact = byModule.get(name)
     if (exact) return exact
+    // A standard-library name must not suffix-match a same-named repo file (e.g. app/compat/json.py).
+    if (STDLIB_TOP.has(name.split('.')[0])) return null
     if (suffixCache.has(name)) return suffixCache.get(name)!
     const matches = files.filter((f) => f.file.module.endsWith('.' + name))
     const hit = matches.length === 1 ? matches[0] : null

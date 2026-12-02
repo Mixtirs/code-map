@@ -101,14 +101,22 @@ describe('link resolution', () => {
     expect(r.callLinks).toHaveLength(0)
   })
 
-  it('stdlib name suffix-matches a repo file today', async () => {
+  it('stdlib import never suffix-matches a repo file', async () => {
     const r = await linkSets([
-      f('main.py', 'import json\n\ndef run():\n    json.loads("{}")\n'),
-      f('app/compat/json.py', 'def loads(s):\n    return s\n')
+      f('main.py', 'import json\nimport logging\nimport typing\n'),
+      f('app/compat/json.py', 'def loads(s):\n    return s\n'),
+      f('tools/logging.py', 'def info(s):\n    pass\n'),
+      f('vendor/typing.py', 'X = 1\n')
     ])
-    expect(r.imports).toContain('import f:main.py -> f:app/compat/json.py')
-    expect(r.calls).toHaveLength(1)
-    expect(r.calls[0].startsWith(fnIdPrefix('app/compat/json.py', 'loads'))).toBe(true)
+    expect(r.imports).toHaveLength(0)
+  })
+
+  it('exact stdlib-named repo module still links', async () => {
+    const r = await linkSets([
+      f('main.py', 'import json\n'),
+      f('json.py', 'def loads(s):\n    return s\n')
+    ])
+    expect(r.imports).toContain('import f:main.py -> f:json.py')
   })
 
   it('nested def calls are not collected today', async () => {
