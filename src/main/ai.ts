@@ -54,6 +54,8 @@ type Status = (s: AiStatus) => void
 
 export class AiRunner {
   private cancelled = false
+  private abort = new AbortController()
+  private onStopping: (() => void) | null = null
 
   constructor(
     private apiKey: string,
@@ -64,6 +66,13 @@ export class AiRunner {
 
   cancel() {
     this.cancelled = true
+    if (this.abort.signal.aborted) return
+    this.abort.abort()
+    this.onStopping?.()
+  }
+
+  private stopped(e?: unknown) {
+    return this.abort.signal.aborted || e instanceof Anthropic.APIUserAbortError
   }
 
   private client() {
@@ -97,6 +106,7 @@ export class AiRunner {
       status({ state, message, filesDone: done, filesTotal: files.length })
 
     report('running', `Reading ${files.length} files with ${this.model}…`)
+    this.onStopping = () => report('running', 'Stopping…')
 
     // A few files at a time: fast, without hitting rate limits.
     const queue = [...files]
@@ -104,10 +114,12 @@ export class AiRunner {
       for (let f = queue.shift(); f && !this.cancelled; f = queue.shift()) {
         try {
           const notes = await this.fileNotes(f, sources.get(f.id) ?? '')
+          if (this.stopped()) break
           Object.assign(all.blocks, notes.blocks)
           Object.assign(all.functions, notes.functions)
           emit({ blocks: notes.blocks, functions: notes.functions })
         } catch (e) {
+          if (this.stopped(e)) break
           failed++
           lastError = friendlyError(e)
           if (e instanceof Anthropic.AuthenticationError) {
@@ -121,6 +133,7 @@ export class AiRunner {
     await Promise.all([worker(), worker(), worker(), worker()])
 
     if (this.cancelled) {
+      this.onStopping = null
       report(failed ? 'error' : 'idle', failed ? lastError : 'Stopped.')
       return
     }
@@ -132,10 +145,17 @@ export class AiRunner {
     report('running', 'Grouping functions into features…')
     try {
       all.features = await this.features(graph, all.functions)
-      emit({ features: all.features })
+      if (!this.stopped()) emit({ features: all.features })
     } catch (e) {
-      failed++
-      lastError = friendlyError(e)
+      if (!this.stopped(e)) {
+        failed++
+        lastError = friendlyError(e)
+      }
+    }
+    this.onStopping = null
+    if (this.stopped()) {
+      report('idle', 'Stopped.')
+      return
     }
     report(
       failed ? 'error' : 'done',
@@ -183,7 +203,7 @@ export class AiRunner {
       output_config: { effort: 'low', format: betaZodOutputFormat(FileNotesSchema) },
       system: fileSystem(this.noteLength),
       messages: [{ role: 'user', content: prompt }]
-    })
+    }, { signal: this.abort.signal })
     if (res.stop_reason === 'refusal') throw new Error(`Claude declined to describe ${file.path}.`)
     if (res.stop_reason === 'max_tokens') throw new Error(`${file.path} is too long to describe in one go.`)
     const out = res.parsed_output
@@ -229,7 +249,7 @@ export class AiRunner {
       output_config: { effort: 'medium', format: betaZodOutputFormat(FeaturesSchema) },
       system: FEATURE_SYSTEM,
       messages: [{ role: 'user', content: prompt }]
-    })
+    }, { signal: this.abort.signal })
     if (res.stop_reason === 'refusal') throw new Error('Claude declined to group the features.')
     const out = res.parsed_output
     if (!out) throw new Error("Claude's feature list could not be read.")

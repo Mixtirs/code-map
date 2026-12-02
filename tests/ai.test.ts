@@ -16,6 +16,7 @@ vi.mock('@anthropic-ai/sdk', () => {
   class NotFoundError extends APIError {}
   class RateLimitError extends APIError {}
   class APIConnectionError extends APIError {}
+  class APIUserAbortError extends APIError {}
   class Anthropic {
     beta = { messages: { parse } }
     static APIError = APIError
@@ -24,6 +25,7 @@ vi.mock('@anthropic-ai/sdk', () => {
     static NotFoundError = NotFoundError
     static RateLimitError = RateLimitError
     static APIConnectionError = APIConnectionError
+    static APIUserAbortError = APIUserAbortError
   }
   return { default: Anthropic }
 })
@@ -55,11 +57,11 @@ afterEach(() => {
   else process.env['CODEMAP_FAKE_AI'] = savedFake
 })
 
-const isFeatureCall = (req: { max_tokens: number }) => req.max_tokens === 16000
+const isFeatureCall = (req: { system: string }) => req.system.startsWith('You group the functions')
 
 /** Answers file calls with F1 / B1 / B999, and the features call with the given features. */
 function scriptParse(features: { name: string; description: string; function_refs: string[] }[] = []) {
-  parse.mockImplementation(async (req: { max_tokens: number }) => {
+  parse.mockImplementation(async (req: { system: string }) => {
     if (isFeatureCall(req)) return { stop_reason: 'end_turn', parsed_output: { features } }
     return {
       stop_reason: 'end_turn',
@@ -141,12 +143,13 @@ describe('AiRunner', () => {
     expect(features.every((f) => f.functionIds.length > 0)).toBe(true)
   })
 
-  it('cancel today only stops between files', async () => {
-    // Pins current behaviour (review item M-1): an in-flight call is not aborted.
+  it('cancel aborts in-flight requests', async () => {
     const one: RepoGraph = { ...graph, files: [filesWithFunctions()[0]] }
     let release!: () => void
     const gate = new Promise<void>((r) => (release = r))
-    parse.mockImplementation(async () => {
+    let signal: AbortSignal | undefined
+    parse.mockImplementation(async (_req: unknown, opts?: { signal?: AbortSignal }) => {
+      signal = opts?.signal
       await gate
       return {
         stop_reason: 'end_turn',
@@ -156,12 +159,62 @@ describe('AiRunner', () => {
     const r = runner()
     const running = runIt(r, one)
     await vi.waitFor(() => expect(parse).toHaveBeenCalledTimes(1))
+    expect(signal?.aborted).toBe(false)
     r.cancel()
+    expect(signal?.aborted).toBe(true)
     release()
     const { emitted, last } = await running
-    expect(emitted).toHaveLength(1)
-    expect(Object.values(emitted[0].functions ?? {})).toEqual(['Late summary.'])
+    expect(emitted).toHaveLength(0)
     expect(last).toMatchObject({ state: 'idle', message: 'Stopped.' })
     expect(parse).toHaveBeenCalledTimes(1)
+  })
+
+  it('cancel says Stopping at once, then Stopped', async () => {
+    parse.mockImplementation(
+      (_req: unknown, opts: { signal: AbortSignal }) =>
+        new Promise((_resolve, reject) =>
+          opts.signal.addEventListener('abort', () =>
+            reject(new (Anthropic.APIUserAbortError as unknown as new (m: string) => Error)('aborted'))
+          )
+        )
+    )
+    const r = runner()
+    const statuses: AiStatus[] = []
+    const emitted: Partial<AiNotes>[] = []
+    const running = r.run(graph, sources, (n) => emitted.push(n), (s) => statuses.push(s))
+    await vi.waitFor(() => expect(parse).toHaveBeenCalled())
+    r.cancel()
+    expect(statuses[statuses.length - 1]).toMatchObject({ state: 'running', message: 'Stopping…' })
+    r.cancel()
+    await running
+    const afterStop = statuses.slice(statuses.findIndex((s) => s.message === 'Stopping…'))
+    expect(afterStop.map((s) => s.message)).toEqual(['Stopping…', 'Stopped.'])
+    expect(statuses[statuses.length - 1]).toMatchObject({ state: 'idle', message: 'Stopped.' })
+    expect(statuses.filter((s) => s.message === 'Stopped.')).toHaveLength(1)
+    expect(emitted).toHaveLength(0)
+  })
+
+  it('stop during features ends Stopped, not done', async () => {
+    scriptParse()
+    const files = parse.getMockImplementation()!
+    parse.mockImplementation((req: { system: string }, opts: { signal: AbortSignal }) =>
+      isFeatureCall(req)
+        ? new Promise((_resolve, reject) =>
+            opts.signal.addEventListener('abort', () =>
+              reject(new (Anthropic.APIUserAbortError as unknown as new (m: string) => Error)('aborted'))
+            )
+          )
+        : files(req, opts)
+    )
+    const r = runner()
+    const statuses: AiStatus[] = []
+    const emitted: Partial<AiNotes>[] = []
+    const running = r.run(graph, sources, (n) => emitted.push(n), (s) => statuses.push(s))
+    await vi.waitFor(() => expect(parse.mock.calls.some(([req]) => isFeatureCall(req))).toBe(true))
+    r.cancel()
+    await running
+    expect(statuses[statuses.length - 1]).toMatchObject({ state: 'idle', message: 'Stopped.' })
+    expect(statuses.some((s) => s.state === 'done' || s.state === 'error')).toBe(false)
+    expect(emitted.some((n) => n.features)).toBe(false)
   })
 })

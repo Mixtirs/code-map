@@ -18,6 +18,7 @@ import type { AiNotes, AiStatus, Progress, RepoGraph, Settings } from '../../../
 import type { LinkToggles } from '../layout/flow'
 import type { SearchHit } from '../lib/search'
 import type { Step } from '../lib/steps'
+import { showStatusText } from '../lib/aiStatus'
 import { titleOf, type GraphIndex } from '../lib/graph'
 import { Wordmark } from './Brand'
 
@@ -274,7 +275,7 @@ export function SidePanel(p: Props) {
                   </div>
                   <div className="row-between">
                     <span className="muted small">{p.aiStatus!.message}</span>
-                    <button className="link-btn" onClick={p.onCancelAi}>
+                    <button className="link-btn" onClick={p.onCancelAi} disabled={p.aiStatus!.message === 'Stopping…'}>
                       Stop
                     </button>
                   </div>
@@ -284,7 +285,7 @@ export function SidePanel(p: Props) {
                   <button id="explain" className="btn btn-accent" onClick={p.onRunAi} disabled={p.loading}>
                     {hasAi ? 'Explain again' : 'Explain with Claude'}
                   </button>
-                  {p.aiStatus && p.aiStatus.state !== 'idle' && (
+                  {p.aiStatus && showStatusText(p.aiStatus) && (
                     <div className={p.aiStatus.state === 'error' ? 'error' : 'muted small'}>
                       {p.aiStatus.state === 'error' && <TriangleAlert size={15} />}
                       <span>{p.aiStatus.message}</span>

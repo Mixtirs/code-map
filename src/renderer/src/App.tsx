@@ -8,6 +8,7 @@ import type { LinkToggles, ViewState } from './layout/flow'
 import { expandedForLevel, indexGraph, revealIn, titleOf } from './lib/graph'
 import { search } from './lib/search'
 import { buildSteps, findEntryPoint, type Step } from './lib/steps'
+import { autoHideAfter } from './lib/aiStatus'
 import { Diagram } from './components/Diagram'
 import { SidePanel, type Level } from './components/SidePanel'
 import { CodeViewer } from './components/CodeViewer'
@@ -147,6 +148,12 @@ export default function App() {
 
   useEffect(() => window.api.onProgress(setProgress), [])
   useEffect(() => window.api.onAiStatus(setAiStatus), [])
+  useEffect(() => {
+    const ms = autoHideAfter(aiStatus)
+    if (ms === null) return
+    const t = setTimeout(() => setAiStatus(null), ms)
+    return () => clearTimeout(t)
+  }, [aiStatus])
   useEffect(
     () =>
       window.api.onAiNotes((n) =>
