@@ -1,6 +1,9 @@
 # Foothold: branding system
 
-Full brand guide (one page): https://claude.ai/artifact/Uw2KGNSf6JZ8rPmdRhCnVS
+| What | Link |
+| --- | --- |
+| Identity site (the full brand guide, one page) | https://claude.ai/artifact/Uw2KGNSf6JZ8rPmdRhCnVS |
+| Clickable prototype: all 20 app screens in the Foothold identity | https://claude.ai/artifact/4ntQVNhRTM4rfbRTFFEB14 |
 Every section below has an image in [images/](images/), taken from the guide's source file.
 
 ## 1. Brand story
@@ -89,6 +92,7 @@ Image: [images/05-ui.png](images/05-ui.png). These match the app's real styles.
 
 - Brand guide mockup of the main map screen, dark theme: [images/06-mockup.png](images/06-mockup.png)
 - Real app screens: [../Day 2 – MVP/Foothold-screens.pdf](../Day%202%20–%20MVP/Foothold-screens.pdf)
+- The same screens as a clickable prototype: https://claude.ai/artifact/4ntQVNhRTM4rfbRTFFEB14
 
 ## 8. Social posts
 
