@@ -4,10 +4,14 @@
 
 | What | Link |
 | --- | --- |
+| **Live link** (download page for Mac and Windows) | https://github.com/Mixtirs/code-map/releases/tag/v1.0.0 |
 | Source code (GitHub) | https://github.com/Mixtirs/code-map |
-| Download (Mac and Windows installers) | https://github.com/Mixtirs/code-map/releases/tag/v1.0.0 |
+| Clickable prototype of the screens | https://claude.ai/artifact/4ntQVNhRTM4rfbRTFFEB14 |
 | Brand guide | https://claude.ai/artifact/Uw2KGNSf6JZ8rPmdRhCnVS |
 | AI agent | None. An "Ask Foothold" agent was not built. |
+
+Foothold is a desktop app, not a website, so its live link is the release page: anyone can download it there and
+run it on Windows or Mac. The Mac `.dmg` is universal, so it runs on both Intel and Apple Silicon Macs.
 
 The installers in release v1.0.0 are built from `main` by the repo's **Build apps** GitHub workflow, which attaches
 them to the release. `main` includes the bug fixes from the code review: Claude notes from an earlier repo no longer
@@ -19,11 +23,15 @@ All 110 tests and the type check pass.
 
 **Mac**
 
-1. Download the `.dmg` from the release page.
+1. Download `Foothold-1.0.0-universal.dmg` from the release page.
 2. Open it and drag **Foothold** to **Applications**.
-3. The app isn't signed. The first time, right-click **Foothold** in Applications, choose **Open**, then **Open** again.
-4. If macOS says the app "is damaged and can't be opened", run this once in Terminal, then open it again:
-   `xattr -cr "/Applications/Foothold.app"`
+3. Open **Foothold** from Applications. The app isn't signed, so macOS says it can't check it for malware. Click **Done**
+   (not **Move to Bin**).
+4. Open **System Settings** → **Privacy & Security**, scroll down to the line about Foothold, and click **Open Anyway**.
+   Enter your password, then click **Open Anyway** again. You only do this once.
+5. If there is no **Open Anyway** button, or macOS says the app "is damaged and can't be opened", run this once in
+   Terminal, then open the app again:
+   `xattr -dr com.apple.quarantine /Applications/Foothold.app`
 
 **Windows**
 

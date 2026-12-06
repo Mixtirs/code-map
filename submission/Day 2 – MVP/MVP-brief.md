@@ -100,6 +100,23 @@ These are targets, not results. Where a target could be checked on 6 Dec 2026, t
 
 Also always true: the app never runs the mapped code (only Tree-sitter reads it).
 
+## What already exists, and what is different
+
+A short look at the kinds of tools people use today (checked on the web, 6 Dec 2026; not a full market study).
+
+| Kind of tool | What it gives you | What is missing for our user |
+| --- | --- | --- |
+| Call-graph generators (for example code2flow, pyan) | One picture of which function calls which | A command line to run, and a still image you cannot open, search or step through |
+| AI chat about code | Answers to questions about the code | You must know what to ask, the shape of the project is never shown, and the answer may be wrong with no warning |
+| Code editors (Go to definition, Find references) | Jump from one name to another | You see one file at a time and must already know where to look |
+
+**Foothold's edge:**
+
+1. One map of the whole project you can open box by box: files, functions and the steps inside them.
+2. Certain and guessed links look different. Solid lines come from the parser; Claude's guesses are dashed and tagged **AI**.
+3. A desktop app with an installer. No command line, and the code is never run.
+4. Built for people who find reading every line slow, with notes written like a patient friend.
+
 ---
 
 **Sources:** `README.md`, `HANDOFF.md` (What's left, Known issues), `brand/BRAND.md` (Final check, Rules of thumb),
