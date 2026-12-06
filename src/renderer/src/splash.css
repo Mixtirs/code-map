@@ -1,0 +1,52 @@
+/* Splash window. Only the four brand colours (brand/BRAND.md); light swaps Slate and Mist. */
+:root {
+  --slate: #2b3040;
+  --mist: #e9ebf2;
+  --steel: #7a8297;
+  --brand-lav: #a396e6;
+  --bg: var(--slate);
+  --fg: var(--mist);
+  --edge: color-mix(in srgb, var(--slate) 72%, var(--steel));
+}
+:root[data-theme='light'] {
+  --bg: var(--mist);
+  --fg: var(--slate);
+  --edge: color-mix(in srgb, var(--mist) 72%, var(--steel));
+}
+html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; user-select: none; cursor: default; }
+.splash {
+  box-sizing: border-box;
+  height: 100%;
+  border-radius: 16px;
+  border: 1px solid var(--edge);
+  background: var(--bg);
+  color: var(--fg);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  font-family: 'IBM Plex Mono', 'Cascadia Code', Consolas, ui-monospace, monospace;
+  -webkit-app-region: drag; /* the window can be moved by dragging anywhere */
+}
+.icon { width: 104px; height: 104px; margin-bottom: 4px; }
+.icon .link { stroke: var(--fg); }
+.icon .box { fill: var(--fg); }
+.icon .target { fill: var(--brand-lav); }
+.icon .target-frame { stroke: var(--brand-lav); }
+.wordmark { font-weight: 600; font-size: 28px; letter-spacing: -0.03em; white-space: nowrap; }
+.wordmark .o { display: inline-block; width: 0.5em; height: 0.5em; border: 0.085em solid currentColor; border-radius: 0.09em; margin: 0 0.035em; vertical-align: -0.02em; }
+.wordmark .o.on { background: var(--brand-lav); border-color: var(--brand-lav); }
+.status { margin: 0; font-weight: 500; font-size: 13px; color: var(--steel); }
+
+/* Full motion: the Lavender box gently fills in and empties, like a step being taken.
+   Reduced or off: everything stays still, box filled. */
+:root[data-motion='full'] .icon .target {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: fill 1.6s ease-in-out infinite alternate;
+}
+@keyframes fill {
+  from { opacity: 0.15; transform: scale(0.82); }
+  to { opacity: 1; transform: scale(1); }
+}

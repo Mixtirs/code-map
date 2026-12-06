@@ -217,4 +217,6 @@ export interface CodeMapApi {
   cancelAi(): Promise<void>
   onAiNotes(cb: (notes: Partial<AiNotes>) => void): () => void
   onAiStatus(cb: (s: AiStatus) => void): () => void
+  /** Tells the main process the first screen has rendered, so the splash can close. */
+  appReady(): void
 }

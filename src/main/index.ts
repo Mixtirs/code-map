@@ -6,6 +6,7 @@ import { readPythonFolder, folderRepoInfo } from './repo/local'
 import { getApiKey, getSettings, saveSettings } from './settings'
 import { AiRunner } from './ai'
 import { Session } from './session'
+import { startupGate, splashQuery } from './startup'
 import type { LoadResult, RepoGraph } from '../shared/types'
 
 // Where the Tree-sitter .wasm files live: the repo's resources/ folder while
@@ -15,8 +16,87 @@ const wasmDir = app.isPackaged ? join(process.resourcesPath, 'wasm') : join(__di
 // The repo on screen now, kept for the code viewer and the AI pass.
 const session = new Session<{ graph: RepoGraph; sources: Map<string, string> }, AiRunner>()
 
-function createWindow() {
+// Loads one of the renderer's pages: the dev server while developing, the built files once packaged.
+function loadPage(win: BrowserWindow, page: 'index' | 'splash', query: Record<string, string> = {}) {
+  const dev = process.env['ELECTRON_RENDERER_URL']
+  if (dev) {
+    const url = new URL(page === 'index' ? '' : 'splash.html', dev.endsWith('/') ? dev : dev + '/')
+    for (const [k, v] of Object.entries(query)) url.searchParams.set(k, v)
+    return win.loadURL(url.toString())
+  }
+  return win.loadFile(join(__dirname, `../renderer/${page}.html`), { query })
+}
+
+// The small loading window, like Discord's: shown at once, closed when the app is ready.
+function createSplash(): BrowserWindow {
+  const splash = new BrowserWindow({
+    width: 320,
+    height: 380,
+    center: true,
+    frame: false,
+    transparent: true, // the page draws the rounded card itself
+    backgroundColor: '#00000000',
+    resizable: false,
+    minimizable: false,
+    maximizable: false,
+    fullscreenable: false,
+    show: false,
+    title: 'Foothold',
+    icon: join(__dirname, '../../build/icon.png'),
+    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true }
+  })
+  splash.once('ready-to-show', () => !splash.isDestroyed() && splash.show())
+  loadPage(splash, 'splash', splashQuery(getSettings().motion, nativeTheme.shouldUseDarkColors))
+  return splash
+}
+
+// Closes the splash: a short fade with full motion, at once otherwise.
+function closeSplash(splash: BrowserWindow) {
+  if (splash.isDestroyed()) return
+  if (getSettings().motion !== 'full') return splash.destroy()
+  let opacity = 1
+  const fade = setInterval(() => {
+    opacity -= 0.2
+    if (splash.isDestroyed()) return clearInterval(fade)
+    if (opacity <= 0) {
+      clearInterval(fade)
+      splash.destroy()
+    } else splash.setOpacity(opacity)
+  }, 30)
+}
+
+// The main window stays hidden (no flash) until it has painted and React has
+// rendered with the saved settings. If that takes over 10 s, it is shown anyway.
+const READY_TIMEOUT_MS = 10_000
+
+function launch() {
+  const splash = createSplash()
+  const win = createWindow()
+  const gate = startupGate({
+    timeoutMs: READY_TIMEOUT_MS,
+    onReveal: () => {
+      if (!win.isDestroyed()) {
+        win.show()
+        win.focus()
+      }
+      closeSplash(splash)
+    }
+  })
+  win.once('ready-to-show', gate.painted)
+  const onReady = (e: Electron.IpcMainEvent) => {
+    if (!win.isDestroyed() && e.sender === win.webContents) gate.rendered()
+  }
+  ipcMain.on('app:ready', onReady)
+  win.once('closed', () => {
+    gate.cancel()
+    ipcMain.removeListener('app:ready', onReady)
+    if (!splash.isDestroyed()) splash.destroy()
+  })
+}
+
+function createWindow(): BrowserWindow {
   const win = new BrowserWindow({
+    show: false,
     width: 1440,
     height: 900,
     minWidth: 960,
@@ -39,8 +119,8 @@ function createWindow() {
     return { action: 'deny' }
   })
 
-  if (process.env['ELECTRON_RENDERER_URL']) win.loadURL(process.env['ELECTRON_RENDERER_URL'])
-  else win.loadFile(join(__dirname, '../renderer/index.html'))
+  loadPage(win, 'index')
+  return win
 }
 
 // Test hook: CODEMAP_TEST_ZIP_DIR=folder makes the app read "<owner>-<repo>.zip"
@@ -134,9 +214,9 @@ ipcMain.handle('ai:cancel', () => {
 
 app.whenReady().then(() => {
   nativeTheme.themeSource = getSettings().theme
-  createWindow()
+  launch()
   app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow()
+    if (BrowserWindow.getAllWindows().length === 0) launch()
   })
 })
 

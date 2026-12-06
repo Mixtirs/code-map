@@ -21,7 +21,8 @@ const api: CodeMapApi = {
   runAi: () => ipcRenderer.invoke('ai:run'),
   cancelAi: () => ipcRenderer.invoke('ai:cancel'),
   onAiNotes: (cb) => listen('ai:notes', cb),
-  onAiStatus: (cb) => listen('ai:status', cb)
+  onAiStatus: (cb) => listen('ai:status', cb),
+  appReady: () => ipcRenderer.send('app:ready')
 }
 
 contextBridge.exposeInMainWorld('api', api)

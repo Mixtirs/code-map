@@ -64,6 +64,13 @@ export default function App() {
   useEffect(() => {
     window.api.getSettings().then(setSettings)
   }, [])
+  // Once the saved settings (theme, accent…) are on screen, the splash can close.
+  const settingsLoaded = settings !== null
+  useEffect(() => {
+    if (!settingsLoaded) return
+    const t = setTimeout(() => window.api.appReady(), 0)
+    return () => clearTimeout(t)
+  }, [settingsLoaded])
   // Every setting applies the moment it changes: shown at once, saved right after.
   const updateSettings = useCallback(async (u: SettingsUpdate) => {
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
