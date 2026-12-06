@@ -33,14 +33,17 @@ It never runs the code it shows.
 
 ## We succeeded if…
 
-- A person who has never seen the repo finds where a given function is called **within 2 minutes**.
-  **PROPOSED – Nawaf to confirm**
-- A first-time user gets from opening the app to a full map of a ~15-file repo **in under 1 minute**.
-  **PROPOSED – Nawaf to confirm**
-- **3 of 5** test users can say in their own words what the repo does after **5 minutes** on the map.
-  **PROPOSED – Nawaf to confirm**
+These are targets. Where they could be checked on 6 Dec 2026, the measured result is in brackets.
 
-Measured so far (speed only, not with users): `psf/requests` (37 files, about 2,150 blocks) loads in about 1.5 seconds.
+- A ~15-file repo is mapped in **under 10 seconds**.
+  [Measured: `pallets/itsdangerous`, 15 files, about 1.0 s from pressing → to a finished map, 3 runs, read from a local zip so the download is not included.]
+- A first-time user finds where a function is called **within 2 minutes**, using search and links.
+  [Not measured yet.]
+- **Every** solid link matches a real import or call in the code (spot-check 10 links).
+  [Checked: 10 of 10 links in `pallets/itsdangerous` (5 imports, 5 calls) match a line in the code.]
+- Claude explains **every file** in a repo under 20 files.
+  [Not checked with a real API key. In test mode, 13 of 15 files in `pallets/itsdangerous` were explained. The other 2
+  are `__init__.py` files with only imports, which Foothold does not send to Claude.]
 
 ## What could break it
 
@@ -56,4 +59,5 @@ Measured so far (speed only, not with users): `psf/requests` (37 files, about 2,
 ---
 
 **Sources:** `README.md` (intro, What it does, Limits), `brand/BRAND.md` (Story, Who it is for),
-`HANDOFF.md` (Known issues), `docs/requirements.md` on branch `workflow-baseline` (section 1, NFR-2).
+`HANDOFF.md` (Known issues), `docs/requirements.md` (section 1), `src/main/ai.ts` (which files go to Claude).
+Measurements: real app run by Playwright, and a link check against the source, 6 Dec 2026.

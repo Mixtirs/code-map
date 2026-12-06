@@ -28,11 +28,11 @@ A desktop app for Windows and Mac. It never runs the code it shows.
 
 ## Tools used
 
-What the repo shows. Nawaf to add any other tools used.
+
 
 | Day | Tools |
 | --- | --- |
-| Day 1 – Idea | Claude (idea interview and summary). **Nawaf to confirm** |
+| Day 1 – Idea | Claude (idea interview and summary) |
 | Day 2 – MVP | Claude Code with Claude Opus 5.5 (wrote the app; shown on the commits). Electron, React, TypeScript, React Flow, ELK, Tree-sitter |
 | Day 3 – Brand Identity | Claude Code (brand guide page, logo, icon, black-and-white and anti-slop reviews). IBM Plex fonts |
 | Day 4 – App | GitHub, GitHub Actions ("Build apps" workflow), electron-builder. Inside the app: the Claude API (Opus, Sonnet or Haiku 5.5) |

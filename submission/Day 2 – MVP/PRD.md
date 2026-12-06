@@ -14,8 +14,12 @@ from bad, but they are not strong in a programming language. One segment, not "e
 
 **Goal:** let this user see how a Python project fits together before they read a single line, without running the code.
 
-**Success metric:** a user who has never seen the repo finds where a given function is called **within 2 minutes**.
-**PROPOSED – Nawaf to confirm**
+**Success metrics (targets):**
+
+- A ~15-file repo is mapped in **under 10 seconds**. (Measured: about 1.0 s for `pallets/itsdangerous`, 15 files.)
+- A first-time user finds where a function is called **within 2 minutes**, using search and links. (Not measured yet.)
+- **Every** solid link matches a real import or call in the code, spot-checking 10 links. (Checked: 10 of 10.)
+- Claude explains **every file** in a repo under 20 files. (Not checked with a real API key.)
 
 ## 4. Core features (3)
 
@@ -60,4 +64,4 @@ from bad, but they are not strong in a programming language. One segment, not "e
 ---
 
 **Sources:** `README.md`, `HANDOFF.md`, `brand/BRAND.md`, `package.json`, `src/renderer/src/components/FirstRun.tsx`,
-`.github/workflows/build.yml`, `docs/requirements.md` and `docs/design.md` on branch `workflow-baseline`.
+`.github/workflows/build.yml`, `docs/requirements.md`, `docs/design.md`. Measurements from the app on 6 Dec 2026 (see the MVP brief).

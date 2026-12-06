@@ -89,17 +89,19 @@ Text written like a patient friend: "Click a box to see its code." See the Day 3
 
 ## 8. Success criteria
 
-| Criterion | Target | Status |
-| --- | --- | --- |
-| Find where a function is called, never having seen the repo | within 2 minutes | **PROPOSED – Nawaf to confirm** |
-| From opening the app to a full map of a ~15-file repo | under 1 minute | **PROPOSED – Nawaf to confirm** |
-| Test users who can say what the repo does after 5 minutes on the map | 3 of 5 | **PROPOSED – Nawaf to confirm** |
-| `psf/requests` (37 files, ~2,150 blocks) loads | about 1.5 s | Measured (cloud test, 24 Nov) |
-| Every button, toggle and link works | 26 of 26 checks pass | Measured (automated run, 26 Nov) |
-| The app never runs the mapped code | always | Met: only Tree-sitter reads it |
+These are targets, not results. Where a target could be checked on 6 Dec 2026, the measured number is next to it.
+
+| Target | Measured |
+| --- | --- |
+| A ~15-file repo is mapped in under 10 seconds | About 1.0 s for `pallets/itsdangerous` (15 files, 114 functions), 3 runs in the real app, from a local zip (download not included). `psf/requests` (37 files): 1.4 to 2.0 s. |
+| A first-time user finds where a function is called within 2 minutes, using search and links | Not measured yet |
+| Every solid link matches a real import or call in the code (spot-check 10 links) | 10 of 10 match (`pallets/itsdangerous`: 5 imports, 5 calls) |
+| Claude explains every file in a repo under 20 files | Not checked with a real API key. Test mode: 13 of 15 files; the other 2 are `__init__.py` files with only imports, which are not sent to Claude. |
+
+Also always true: the app never runs the mapped code (only Tree-sitter reads it).
 
 ---
 
 **Sources:** `README.md`, `HANDOFF.md` (What's left, Known issues), `brand/BRAND.md` (Final check, Rules of thumb),
 `brand/brand-guide.src.html`, `src/shared/types.ts`, `src/renderer/src/components/SidePanel.tsx`,
-`docs/requirements.md` and `docs/design.md` on branch `workflow-baseline`. Screens captured from the app on 6 Dec 2026.
+`src/main/ai.ts`, `docs/requirements.md`, `docs/design.md`. Screens and measurements taken from the app on 6 Dec 2026.

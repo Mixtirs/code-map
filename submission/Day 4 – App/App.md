@@ -9,9 +9,11 @@
 | Brand guide | https://claude.ai/artifact/Uw2KGNSf6JZ8rPmdRhCnVS |
 | AI agent | None. An "Ask Foothold" agent was not built. |
 
-The installers in release v1.0.0 were built by the repo's **Build apps** GitHub workflow from the same app code as
-`main` (commit `ee28313`). The release tag also holds this `submission/` folder and a small workflow change that attaches
-the installers to the release. No app code under `src/` changed.
+The installers in release v1.0.0 are built from `main` by the repo's **Build apps** GitHub workflow, which attaches
+them to the release. `main` includes the bug fixes from the code review: Claude notes from an earlier repo no longer
+show on a new one, standard-library imports no longer draw false links, the Claude panel no longer gets stuck after a
+failed load, one damaged zip entry no longer fails the whole repo, and Stop now stops requests already in flight.
+All 110 tests and the type check pass.
 
 ## Install
 
@@ -60,11 +62,8 @@ API key was available where they were taken. With a real key the same places sho
   (the cloud test machine can do neither).
 - Unsigned app: Windows and macOS warn on first launch.
 - Python only.
-- The bug fixes on branch `workflow-baseline` (AI notes from an old repo showing on a new one, false links from
-  standard-library imports, a stuck Claude panel after a failed load, one bad zip entry failing a repo, Stop not stopping
-  requests in flight) are **not** in this release, because that branch is not merged into `main`.
 
 ---
 
 **Sources:** `README.md` (Installation), `HANDOFF.md` (Known issues, First things to check), `.github/workflows/build.yml`,
-`brand/BRAND.md`, `docs/review.md` on branch `workflow-baseline`.
+`brand/BRAND.md`, `docs/review.md`, git history of `main`.
